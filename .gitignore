@@ -1,0 +1,14 @@
+world*/
+logs/
+cache/
+crash-reports/
+libraries/
+versions/
+*.log
+paper*.jar
+server.jar
+server.properties
+ops.json
+whitelist.json
+banned-*.json
+usercache.json
