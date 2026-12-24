@@ -1,5 +1,6 @@
 package com.noeinon.racerp;
 
+import com.destroystokyo.paper.event.player.PlayerJumpEvent;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.AreaEffectCloud;
 import org.bukkit.entity.Entity;
@@ -11,6 +12,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityToggleGlideEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -59,6 +61,7 @@ public final class RaceListener implements Listener {
             engine.onEnterCombat(attacker);
         }
         engine.onPvpHitReceived(victim);
+        engine.onAvianPvpHit(victim);
         engine.tryKnockbackCounter(victim, attacker);
 
         refreshNextTick(victim);
@@ -129,6 +132,20 @@ public final class RaceListener implements Listener {
         engine.activateAbility(p);
     }
 
+    /** Avian: Shift + lompat sekali untuk lepas landas gaya elytra. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onJump(PlayerJumpEvent e) {
+        engine.onAvianJump(e.getPlayer());
+    }
+
+    /** Mencegah pose elytra Avian terhenti otomatis tanpa item elytra. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onToggleGlide(EntityToggleGlideEvent e) {
+        if (e.getEntity() instanceof Player p && engine.shouldCancelGlideToggle(p, e.isGliding())) {
+            e.setCancelled(true);
+        }
+    }
+
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         refreshNextTick(e.getPlayer());
@@ -137,12 +154,14 @@ public final class RaceListener implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         engine.reset(e.getPlayer());
+        engine.removeEspTarget(e.getPlayer().getUniqueId());
         combat.clear(e.getPlayer().getUniqueId());
     }
 
     @EventHandler
     public void onDeath(PlayerDeathEvent e) {
         engine.reset(e.getPlayer());
+        engine.removeEspTarget(e.getPlayer().getUniqueId());
         combat.clear(e.getPlayer().getUniqueId());
     }
 

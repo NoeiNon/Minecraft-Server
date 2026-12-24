@@ -1,6 +1,7 @@
 package com.noeinon.racerp;
 
 import com.noeinon.racerp.Race.AbilitySpec;
+import com.noeinon.racerp.Race.AvianFlightSpec;
 import com.noeinon.racerp.Race.CombatBuffSpec;
 import com.noeinon.racerp.Race.DrainSpec;
 import com.noeinon.racerp.Race.EffectSpec;
@@ -131,7 +132,8 @@ public final class RaceManager {
                 parseKnockbackCounter(s.getConfigurationSection("knockback-counter")),
                 parseMoisture(s.getConfigurationSection("moisture")),
                 parseFall(s.getConfigurationSection("fall-damage"), id),
-                parseFlight(s.getConfigurationSection("flight"), id));
+                parseFlight(s.getConfigurationSection("flight"), id),
+                parseAvianFlight(s.getConfigurationSection("avian-flight")));
     }
 
     private List<EffectSpec> parseEffects(List<Map<?, ?>> raw, String raceId) {
@@ -281,6 +283,23 @@ public final class RaceManager {
             return null;
         }
         return new FlightSpec(s.getBoolean("enabled", true), checked(s.getStringList("unless"), raceId));
+    }
+
+    private AvianFlightSpec parseAvianFlight(ConfigurationSection s) {
+        if (s == null) {
+            return null;
+        }
+        return new AvianFlightSpec(
+                Math.max(0.1, s.getDouble("max-speed", 0.5)),
+                Math.max(5.0, s.getDouble("max-height-above-surface", 30.0)),
+                Math.max(0, s.getInt("takeoff-jump-amplifier", 4)),
+                Math.max(0.2, s.getDouble("takeoff-upward-boost", 0.95)),
+                Math.max(0.0, s.getDouble("takeoff-forward-boost", 0.65)),
+                Math.max(0.1, Math.min(1.0, s.getDouble("wounded-speed-multiplier", 0.5))),
+                Math.max(0.5, s.getDouble("wounded-glide-seconds", 3.0)),
+                Math.max(0.005, s.getDouble("hover-sink-speed", 0.035)),
+                Math.max(0.0, s.getDouble("wet-dry-seconds", 15.0)),
+                Math.max(0.0, s.getDouble("esp-radius", 0.0)));
     }
 
     // ------------------------------------------------------------------ util

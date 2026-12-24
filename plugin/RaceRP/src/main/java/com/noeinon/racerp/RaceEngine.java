@@ -1,6 +1,7 @@
 package com.noeinon.racerp;
 
 import com.noeinon.racerp.Race.AbilitySpec;
+import com.noeinon.racerp.Race.AvianFlightSpec;
 import com.noeinon.racerp.Race.CombatBuffSpec;
 import com.noeinon.racerp.Race.DrainSpec;
 import com.noeinon.racerp.Race.EffectSpec;
@@ -10,6 +11,9 @@ import com.noeinon.racerp.Race.MoistureSpec;
 import com.noeinon.racerp.Race.PackEffectSpec;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
+import org.bukkit.HeightMap;
+import org.bukkit.Input;
+import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
@@ -18,6 +22,7 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -32,6 +37,15 @@ import java.util.UUID;
  * moisture Amphibie, combat-buff (Phantera), terbang, dan kemampuan aktif.
  */
 public final class RaceEngine {
+
+    private enum AvianState {
+        GROUNDED,
+        TAKING_OFF,
+        FLYING,
+        WOUNDED_LOSING_FLIGHT,
+        WOUNDED_SLOW_FALL,
+        BROKEN_FALL
+    }
 
     private static final class Runtime {
         final Set<PotionEffectType> applied = new HashSet<>();
@@ -61,13 +75,22 @@ public final class RaceEngine {
         boolean dryBleeding;
         long lastMoistureDamageMs;
         long lastRehydrateHintMs;
+
+        // Avian elytra-like flight (Eagle, Owl)
+        AvianState avianState = AvianState.GROUNDED;
+        long avianTakeoffEndMs;
+        long avianWoundedStartMs;
+        long avianDryUntilMs;
+        long lastHeightHintMs;
     }
 
     private final RaceRP plugin;
     private final RaceManager races;
     private final Conditions cond;
     private final CombatTracker combat;
+    private final AvianEspManager esp;
     private final Map<UUID, Runtime> runtime = new HashMap<>();
+    private final Set<UUID> activeAvians = new HashSet<>();
 
     private int refreshTicks = 40;
     private boolean particles = false;
@@ -77,6 +100,7 @@ public final class RaceEngine {
         this.races = races;
         this.cond = cond;
         this.combat = combat;
+        this.esp = new AvianEspManager(plugin);
     }
 
     public void configure(double effectDurationSeconds, boolean showParticles) {
@@ -133,10 +157,16 @@ public final class RaceEngine {
             }
         }
 
+        // 4. Jika sayap Avian patah (hit PvP ke-2 saat melayang), matikan Slow Falling
+        if (rt.avianState == AvianState.BROKEN_FALL) {
+            desired.remove(PotionEffectType.SLOW_FALLING);
+        }
+
         applyEffects(p, rt, desired);
         handleDrains(p, rt, race, now);
         handleMoisture(p, rt, race.moisture(), now, dtSec);
         handleFlight(p, rt, race);
+        updateAvianWetState(p, rt, race.avianFlight(), now);
     }
 
     private boolean isActive(EffectSpec e, Player p) {
@@ -588,9 +618,388 @@ public final class RaceEngine {
         return "habis waktu (reset saat keluar combat)";
     }
 
+    public String avianStatus(Player p) {
+        Race race = races.getRace(p);
+        if (race == null || race.avianFlight() == null) {
+            return null;
+        }
+        Runtime rt = runtime.get(p.getUniqueId());
+        long now = System.currentTimeMillis();
+        if (rt == null || rt.avianState == AvianState.GROUNDED) {
+            if (cond.isInWater(p) || cond.isInRain(p)) {
+                return "darat (basah - tidak bisa terbang)";
+            }
+            if (rt != null && now < rt.avianDryUntilMs) {
+                long left = (rt.avianDryUntilMs - now + 999) / 1000;
+                return "darat (mengering " + left + " detik)";
+            }
+            if (combat.inCombat(p.getUniqueId())) {
+                return "darat (terkunci combat " + combat.remainingCombatSeconds(p.getUniqueId()) + " detik)";
+            }
+            return "siap (Shift + lompat untuk terbang)";
+        }
+        return switch (rt.avianState) {
+            case TAKING_OFF -> "lepas landas";
+            case FLYING -> "terbang" + (race.avianFlight().espRadius() > 0 ? " + ESP aktif" : "");
+            case WOUNDED_LOSING_FLIGHT -> "terluka (speed -50%, kehilangan daya terbang)";
+            case WOUNDED_SLOW_FALL -> "terluka / basah (slow falling)";
+            case BROKEN_FALL -> "sayap patah (terjun bebas!)";
+            case GROUNDED -> "siap";
+        };
+    }
+
+    // ------------------------------------------------------------------ terbang gaya elytra (Avian: Eagle, Owl)
+
+    private void updateAvianWetState(Player p, Runtime rt, AvianFlightSpec spec, long now) {
+        if (spec == null || spec.wetDrySeconds() <= 0.0) {
+            return;
+        }
+        boolean inWater = cond.isInWater(p);
+        boolean inRain = cond.isInRain(p);
+        if (inWater || inRain) {
+            rt.avianDryUntilMs = now + (long) (spec.wetDrySeconds() * 1000.0);
+            if (inRain && (rt.avianState == AvianState.TAKING_OFF || rt.avianState == AvianState.FLYING
+                    || rt.avianState == AvianState.WOUNDED_LOSING_FLIGHT)) {
+                dropAvianBecauseWet(p, rt);
+            }
+        }
+    }
+
+    private void dropAvianBecauseWet(Player p, Runtime rt) {
+        rt.avianState = AvianState.WOUNDED_SLOW_FALL;
+        clearTempJumpBoost(p);
+        if (p.isGliding()) {
+            p.setGliding(false);
+        }
+        esp.clearViewer(p.getUniqueId());
+        plugin.actionBar(p, "<aqua>Sayapmu basah! Tidak bisa terbang sampai kering 15 detik.");
+    }
+
+    /** Dipanggil saat pemain melompat. Jika Avian + sneaking + kering + tidak combat -> lepas landas. */
+    public void onAvianJump(Player p) {
+        Race race = races.getRace(p);
+        if (race == null || race.avianFlight() == null) {
+            return;
+        }
+        GameMode gm = p.getGameMode();
+        if (p.isDead() || gm == GameMode.CREATIVE || gm == GameMode.SPECTATOR) {
+            return;
+        }
+        if (!p.isSneaking()) {
+            return;
+        }
+        Runtime rt = runtime.computeIfAbsent(p.getUniqueId(), k -> new Runtime());
+        if (rt.avianState == AvianState.TAKING_OFF
+                || rt.avianState == AvianState.FLYING
+                || rt.avianState == AvianState.WOUNDED_LOSING_FLIGHT) {
+            return;
+        }
+        if (rt.avianState == AvianState.BROKEN_FALL) {
+            plugin.actionBar(p, "<red>Sayapmu rusak! Kamu tidak bisa terbang sebelum mendarat.");
+            return;
+        }
+        AvianFlightSpec spec = race.avianFlight();
+        long now = System.currentTimeMillis();
+        if (spec.wetDrySeconds() > 0.0) {
+            if (cond.isInWater(p) || cond.isInRain(p)) {
+                rt.avianDryUntilMs = now + (long) (spec.wetDrySeconds() * 1000.0);
+                plugin.actionBar(p, "<aqua>Sayapmu basah! Tidak bisa terbang di air atau hujan.");
+                return;
+            }
+            if (now < rt.avianDryUntilMs) {
+                long left = (rt.avianDryUntilMs - now + 999) / 1000;
+                plugin.actionBar(p, "<aqua>Sayapmu masih basah! Tunggu kering " + left + " detik.");
+                return;
+            }
+        } else if (cond.isInWater(p)) {
+            return;
+        }
+        if (combat.inCombat(p.getUniqueId())) {
+            long left = combat.remainingCombatSeconds(p.getUniqueId());
+            plugin.actionBar(p, "<red>Tidak bisa terbang saat combat! (" + left + " detik lagi)");
+            return;
+        }
+
+        rt.avianState = AvianState.TAKING_OFF;
+        rt.avianTakeoffEndMs = now + 200L;
+        activeAvians.add(p.getUniqueId());
+
+        // Jump Boost V sementara khusus untuk pelontaran saat lepas landas
+        p.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, 15, spec.takeoffJumpAmplifier(), false, particles, false));
+        Vector forward = p.getLocation().getDirection().setY(0);
+        if (forward.lengthSquared() > 1e-4) {
+            forward.normalize().multiply(spec.takeoffForwardBoost());
+        }
+        Vector launch = forward.setY(spec.takeoffUpwardBoost());
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (p.isOnline() && !p.isDead() && rt.avianState == AvianState.TAKING_OFF) {
+                p.setVelocity(launch);
+            }
+        });
+    }
+
+    /** Loop cepat (2 tick) untuk fisika terbang gaya elytra & ESP Eagle. */
+    public void tickAvianFlight() {
+        if (activeAvians.isEmpty()) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        for (UUID id : new ArrayList<>(activeAvians)) {
+            Player p = Bukkit.getPlayer(id);
+            Runtime rt = runtime.get(id);
+            if (p == null || !p.isOnline() || rt == null) {
+                activeAvians.remove(id);
+                esp.clearViewer(id);
+                continue;
+            }
+            Race race = races.getRace(p);
+            GameMode gm = p.getGameMode();
+            if (race == null || race.avianFlight() == null || p.isDead()
+                    || gm == GameMode.CREATIVE || gm == GameMode.SPECTATOR) {
+                stopAvianFlight(p, rt, true);
+                continue;
+            }
+            AvianFlightSpec spec = race.avianFlight();
+            switch (rt.avianState) {
+                case GROUNDED -> {
+                    activeAvians.remove(id);
+                    esp.clearViewer(id);
+                }
+                case TAKING_OFF -> {
+                    if (now >= rt.avianTakeoffEndMs) {
+                        clearTempJumpBoost(p);
+                        if (combat.inCombat(id) || p.isOnGround() || cond.isInWater(p)) {
+                            stopAvianFlight(p, rt, false);
+                        } else {
+                            rt.avianState = AvianState.FLYING;
+                            p.setGliding(true);
+                            p.setFallDistance(0.0f);
+                        }
+                    }
+                }
+                case FLYING -> {
+                    if (p.isOnGround() || cond.isInWater(p)) {
+                        if (cond.isInWater(p) && spec.wetDrySeconds() > 0.0) {
+                            rt.avianDryUntilMs = now + (long) (spec.wetDrySeconds() * 1000.0);
+                        }
+                        stopAvianFlight(p, rt, true);
+                        continue;
+                    }
+                    if (spec.wetDrySeconds() > 0.0 && cond.isInRain(p)) {
+                        rt.avianDryUntilMs = now + (long) (spec.wetDrySeconds() * 1000.0);
+                        dropAvianBecauseWet(p, rt);
+                        continue;
+                    }
+                    if (!p.isGliding()) {
+                        p.setGliding(true);
+                    }
+                    if (p.isSprinting()) {
+                        p.setSprinting(false);
+                    }
+                    p.setFallDistance(0.0f);
+                    applyAvianGlideVelocity(p, rt, spec, spec.maxSpeed(), 0.0, now);
+                    if (spec.espRadius() > 0.0) {
+                        esp.update(p, spec.espRadius());
+                    }
+                }
+                case WOUNDED_LOSING_FLIGHT -> {
+                    if (p.isOnGround() || cond.isInWater(p)) {
+                        if (cond.isInWater(p) && spec.wetDrySeconds() > 0.0) {
+                            rt.avianDryUntilMs = now + (long) (spec.wetDrySeconds() * 1000.0);
+                        }
+                        stopAvianFlight(p, rt, true);
+                        continue;
+                    }
+                    if (spec.wetDrySeconds() > 0.0 && cond.isInRain(p)) {
+                        rt.avianDryUntilMs = now + (long) (spec.wetDrySeconds() * 1000.0);
+                        dropAvianBecauseWet(p, rt);
+                        continue;
+                    }
+                    double progress = (now - rt.avianWoundedStartMs) / (spec.woundedGlideSeconds() * 1000.0);
+                    if (progress >= 1.0) {
+                        rt.avianState = AvianState.WOUNDED_SLOW_FALL;
+                        p.setGliding(false);
+                        esp.clearViewer(id);
+                        plugin.actionBar(p, "<yellow>Daya terbang habis! Beralih ke Slow Falling.");
+                    } else {
+                        if (!p.isGliding()) {
+                            p.setGliding(true);
+                        }
+                        if (p.isSprinting()) {
+                            p.setSprinting(false);
+                        }
+                        p.setFallDistance(0.0f);
+                        double startSpeed = spec.maxSpeed() * spec.woundedSpeedMultiplier();
+                        double speed = startSpeed * (1.0 - 0.75 * progress);
+                        double sinkBias = -0.06 - 0.16 * progress;
+                        applyAvianGlideVelocity(p, rt, spec, speed, sinkBias, now);
+                        if (spec.espRadius() > 0.0) {
+                            esp.update(p, spec.espRadius());
+                        }
+                    }
+                }
+                case WOUNDED_SLOW_FALL, BROKEN_FALL -> {
+                    if (p.isOnGround() || cond.isInWater(p)) {
+                        if (cond.isInWater(p) && spec.wetDrySeconds() > 0.0) {
+                            rt.avianDryUntilMs = now + (long) (spec.wetDrySeconds() * 1000.0);
+                        }
+                        stopAvianFlight(p, rt, true);
+                    }
+                }
+            }
+        }
+    }
+
+    private void applyAvianGlideVelocity(Player p, Runtime rt, AvianFlightSpec spec,
+                                         double speed, double sinkBias, long now) {
+        Input input = p.getCurrentInput();
+        boolean pressingForward = input.isForward();
+        boolean pressingBackward = input.isBackward();
+        boolean pressingSneak = input.isSneak() || p.isSneaking();
+
+        Vector target;
+        boolean hovering = !pressingForward && !pressingBackward;
+        if (hovering) {
+            // Tidak menekan W atau S: diam di tempat ("ngepak di tempat") dan turun sangat lambat
+            double hoverY = pressingSneak ? -0.15 : Math.min(-spec.hoverSinkSpeed(), sinkBias);
+            target = new Vector(0.0, hoverY, 0.0);
+        } else {
+            double dirMult = pressingForward ? 1.0 : -0.5;
+            target = p.getLocation().getDirection().normalize().multiply(speed * dirMult);
+            if (pressingSneak) {
+                target.multiply(0.5);
+                target.setY(Math.min(target.getY(), -0.15));
+            } else if (sinkBias < 0.0) {
+                target.setY(Math.min(target.getY(), sinkBias));
+            }
+        }
+
+        double maxY = averageSurfaceY(p.getLocation()) + spec.maxHeightAboveSurface();
+        if (p.getLocation().getY() > maxY) {
+            double over = p.getLocation().getY() - maxY;
+            target.setY(Math.min(target.getY(), over > 3.0 ? -0.35 : -0.12));
+            if (now - rt.lastHeightHintMs >= 2000L) {
+                rt.lastHeightHintMs = now;
+                plugin.actionBar(p, "<yellow>Batas ketinggian terbang tercapai ("
+                        + (int) spec.maxHeightAboveSurface() + " blok dari permukaan).");
+            }
+        }
+
+        if (hovering) {
+            Vector prev = p.getVelocity();
+            // Redam gerak horizontal cepat supaya benar-benar diam di tempat, dan jaga turun sangat pelan
+            double vx = Math.abs(prev.getX()) < 0.01 ? 0.0 : prev.getX() * 0.25;
+            double vz = Math.abs(prev.getZ()) < 0.01 ? 0.0 : prev.getZ() * 0.25;
+            p.setVelocity(new Vector(vx, target.getY(), vz));
+            return;
+        }
+
+        Vector vel = p.getVelocity().multiply(0.6).add(target.multiply(0.4));
+        if (vel.length() > speed && speed > 0.0) {
+            double curY = vel.getY();
+            vel.normalize().multiply(speed);
+            if (curY < vel.getY()) {
+                vel.setY(curY);
+            }
+        }
+        p.setVelocity(vel);
+    }
+
+    /** Menghitung rata-rata Y permukaan di sekitar pemain (hanya chunk yang sudah termuat). */
+    private static double averageSurfaceY(Location loc) {
+        World w = loc.getWorld();
+        int bx = loc.getBlockX();
+        int bz = loc.getBlockZ();
+        int[][] offsets = {{0, 0}, {8, 0}, {-8, 0}, {0, 8}, {0, -8}};
+        double sum = 0.0;
+        int count = 0;
+        for (int[] off : offsets) {
+            int x = bx + off[0];
+            int z = bz + off[1];
+            if (!w.isChunkLoaded(x >> 4, z >> 4)) {
+                continue;
+            }
+            sum += w.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
+            count++;
+        }
+        return count == 0 ? loc.getY() : sum / count;
+    }
+
+    /** Mencegah Minecraft mematikan pose elytra saat terbang tanpa item elytra. */
+    public boolean shouldCancelGlideToggle(Player p, boolean becomingGliding) {
+        if (becomingGliding) {
+            return false;
+        }
+        Runtime rt = runtime.get(p.getUniqueId());
+        return rt != null && (rt.avianState == AvianState.FLYING || rt.avianState == AvianState.WOUNDED_LOSING_FLIGHT);
+    }
+
+    /** Dipanggil saat Avian terkena hit dari player lain (PvP). */
+    public void onAvianPvpHit(Player victim) {
+        Race race = races.getRace(victim);
+        if (race == null || race.avianFlight() == null) {
+            return;
+        }
+        Runtime rt = runtime.get(victim.getUniqueId());
+        if (rt == null) {
+            return;
+        }
+        switch (rt.avianState) {
+            case TAKING_OFF -> stopAvianFlight(victim, rt, false);
+            case FLYING -> {
+                rt.avianState = AvianState.WOUNDED_LOSING_FLIGHT;
+                rt.avianWoundedStartMs = System.currentTimeMillis();
+                plugin.actionBar(victim, "<yellow>Sayap terkena hit! Kecepatan -50%, perlahan kehilangan daya terbang...");
+            }
+            case WOUNDED_LOSING_FLIGHT, WOUNDED_SLOW_FALL -> {
+                rt.avianState = AvianState.BROKEN_FALL;
+                victim.setGliding(false);
+                esp.clearViewer(victim.getUniqueId());
+                PotionEffect sf = victim.getPotionEffect(PotionEffectType.SLOW_FALLING);
+                if (sf != null && sf.getDuration() <= durationFor(PotionEffectType.SLOW_FALLING) + 5) {
+                    victim.removePotionEffect(PotionEffectType.SLOW_FALLING);
+                    rt.applied.remove(PotionEffectType.SLOW_FALLING);
+                }
+                plugin.actionBar(victim, "<red>Sayap rusak! Slow Falling hilang — kamu terjun bebas!");
+            }
+            default -> {
+            }
+        }
+    }
+
+    private void stopAvianFlight(Player p, Runtime rt, boolean resetFall) {
+        rt.avianState = AvianState.GROUNDED;
+        activeAvians.remove(p.getUniqueId());
+        esp.clearViewer(p.getUniqueId());
+        clearTempJumpBoost(p);
+        if (p.isGliding()) {
+            p.setGliding(false);
+        }
+        if (resetFall) {
+            p.setFallDistance(0.0f);
+        }
+    }
+
+    private void clearTempJumpBoost(Player p) {
+        PotionEffect jb = p.getPotionEffect(PotionEffectType.JUMP_BOOST);
+        if (jb != null && jb.getDuration() <= 20) {
+            p.removePotionEffect(PotionEffectType.JUMP_BOOST);
+        }
+    }
+
+    public void removeEspTarget(UUID targetId) {
+        esp.removeTarget(targetId);
+    }
+
     // ------------------------------------------------------------------ bersih-bersih
 
     private void cleanup(Player p, Runtime rt) {
+        if (rt.avianState != AvianState.GROUNDED) {
+            stopAvianFlight(p, rt, false);
+        } else {
+            activeAvians.remove(p.getUniqueId());
+            esp.clearViewer(p.getUniqueId());
+        }
         if (!rt.applied.isEmpty()) {
             for (PotionEffectType type : rt.applied) {
                 PotionEffect current = p.getPotionEffect(type);
@@ -618,9 +1027,13 @@ public final class RaceEngine {
 
     /** Menghapus semua efek buatan plugin dan seluruh status runtime ras pemain ini. */
     public void reset(Player p) {
+        esp.removeTarget(p.getUniqueId());
         Runtime rt = runtime.remove(p.getUniqueId());
         if (rt != null) {
             cleanup(p, rt);
+        } else {
+            activeAvians.remove(p.getUniqueId());
+            esp.clearViewer(p.getUniqueId());
         }
     }
 
@@ -628,5 +1041,7 @@ public final class RaceEngine {
         for (Player p : Bukkit.getOnlinePlayers()) {
             reset(p);
         }
+        esp.clearAll();
+        activeAvians.clear();
     }
 }

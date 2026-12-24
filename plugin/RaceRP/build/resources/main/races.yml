@@ -15,7 +15,8 @@
 #   knockback-counter: knockback balasan 1x dalam jendela awal masuk combat PvP (Cattle)
 #   ability        : kemampuan aktif manual dengan durasi dan cooldown
 #   fall-damage    : pengali damage jatuh (efek "Feather Falling")
-#   flight         : kemampuan terbang
+#   flight         : kemampuan terbang (lama)
+#   avian-flight   : terbang gaya elytra + kerusakan sayap + ESP (Eagle, Owl)
 #
 # Efek (effects / ability.effects / combat-buff.effects):
 #   - type: nama potion vanilla (speed, strength, resistance, weakness, slowness,
@@ -233,23 +234,56 @@ races:
         max-level: 5
         require-combat: false
 
-  # ---------------- BEASTFOLK LAIN (belum dirombak) ----------------
-
-  avian:
-    display: "Avian"
+  # ---------------- BEASTFOLK: AVIAN ----------------
+  eagle:
+    display: "Avian: Eagle"
     category: beastfolk
-    description: "Berbahaya di langit, lamban di tanah. Sayapnya rusak jika dipukul."
+    description: "Terbang gaya elytra (Shift + lompat) maks 30 blok dari permukaan, Night Vision di malam/gelap, Slow Falling, ESP player saat terbang. Basah/hujan: tidak bisa terbang sampai kering 15 detik."
     effects:
-      - type: slowness
+      - type: slow_falling
         amplifier: 0
-        when: [on_ground]
-    fall-damage:
-      multiplier: 0.25
-      unless: [recently_hit]
-      no-stack-feather-falling: true
-    flight:
-      enabled: true
-      unless: [in_combat]
+      - type: night_vision
+        when: [night_or_dark]         # malam hari atau ruangan gelap
+      - type: slowness
+        amplifier: 4                  # Slowness V saat terkena air
+        when: [in_water]
+    avian-flight:
+      max-speed: 0.5                  # speed fly maksimal kondisi utuh
+      max-height-above-surface: 30    # maks 30 blok dari rata-rata Y permukaan
+      takeoff-jump-amplifier: 4       # Jump Boost V hanya saat lepas landas
+      takeoff-upward-boost: 0.95
+      takeoff-forward-boost: 0.65
+      wounded-speed-multiplier: 0.5   # hit PvP ke-1 di udara -> speed -50%
+      wounded-glide-seconds: 3.0      # perlahan kehilangan fly lalu ganti Slow Falling
+      hover-sink-speed: 0.035         # turun sangat lambat saat diam di tempat (tanpa W/S)
+      wet-dry-seconds: 15             # tunggu kering 15 detik setelah kena air/hujan
+      esp-radius: 30                  # ESP player-only radius 30 blok saat terbang
+
+  owl:
+    display: "Avian: Owl"
+    category: beastfolk
+    description: "Terbang gaya elytra (Shift + lompat) maks 30 blok dari permukaan, Night Vision di malam/gelap, dan Slow Falling. Basah/hujan: tidak bisa terbang sampai kering 15 detik."
+    effects:
+      - type: slow_falling
+        amplifier: 0
+      - type: night_vision
+        when: [night_or_dark]         # malam hari atau ruangan gelap
+      - type: slowness
+        amplifier: 4                  # Slowness V saat terkena air
+        when: [in_water]
+    avian-flight:
+      max-speed: 0.5
+      max-height-above-surface: 30
+      takeoff-jump-amplifier: 4
+      takeoff-upward-boost: 0.95
+      takeoff-forward-boost: 0.65
+      wounded-speed-multiplier: 0.5
+      wounded-glide-seconds: 3.0
+      hover-sink-speed: 0.035
+      wet-dry-seconds: 15
+      esp-radius: 0                   # Owl tidak punya ESP
+
+  # ---------------- BEASTFOLK LAIN (belum dirombak) ----------------
 
   crocodilia:
     display: "Reptile: Crocodilia"

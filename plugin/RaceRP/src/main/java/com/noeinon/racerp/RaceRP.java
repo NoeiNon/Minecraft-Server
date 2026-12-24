@@ -17,6 +17,7 @@ public final class RaceRP extends JavaPlugin {
     private RaceManager races;
     private RaceEngine engine;
     private BukkitTask task;
+    private BukkitTask flightTask;
 
     @Override
     public void onEnable() {
@@ -45,6 +46,9 @@ public final class RaceRP extends JavaPlugin {
         if (task != null) {
             task.cancel();
         }
+        if (flightTask != null) {
+            flightTask.cancel();
+        }
         if (engine != null) {
             engine.resetAll();
         }
@@ -69,7 +73,11 @@ public final class RaceRP extends JavaPlugin {
         if (task != null) {
             task.cancel();
         }
+        if (flightTask != null) {
+            flightTask.cancel();
+        }
         task = getServer().getScheduler().runTaskTimer(this, engine::tickAll, 20L, interval);
+        flightTask = getServer().getScheduler().runTaskTimer(this, engine::tickAvianFlight, 10L, 2L);
     }
 
     // ------------------------------------------------------------------ pesan

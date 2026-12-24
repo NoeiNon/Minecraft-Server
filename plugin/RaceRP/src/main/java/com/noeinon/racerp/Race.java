@@ -22,7 +22,8 @@ public record Race(
         KnockbackCounterSpec knockbackCounter,
         MoistureSpec moisture,
         FallSpec fall,
-        FlightSpec flight) {
+        FlightSpec flight,
+        AvianFlightSpec avianFlight) {
 
     /** Efek potion pasif, aktif jika semua "when" benar dan tidak ada "unless" yang benar. */
     public record EffectSpec(PotionEffectType type, int amplifier, List<String> when, List<String> unless) {
@@ -73,5 +74,18 @@ public record Race(
 
     /** Kemampuan terbang. */
     public record FlightSpec(boolean enabled, List<String> unless) {
+    }
+
+    /** Mekanik terbang gaya elytra untuk Avian (Eagle, Owl). */
+    public record AvianFlightSpec(double maxSpeed,
+                                  double maxHeightAboveSurface,
+                                  int takeoffJumpAmplifier,
+                                  double takeoffUpwardBoost,
+                                  double takeoffForwardBoost,
+                                  double woundedSpeedMultiplier,
+                                  double woundedGlideSeconds,
+                                  double hoverSinkSpeed,
+                                  double wetDrySeconds,
+                                  double espRadius) {
     }
 }

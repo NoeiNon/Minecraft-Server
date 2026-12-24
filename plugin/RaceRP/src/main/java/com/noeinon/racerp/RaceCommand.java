@@ -127,6 +127,10 @@ public final class RaceCommand implements TabExecutor {
         if (kbStatus != null) {
             plugin.send(s, "<white>Knockback: <gold>" + kbStatus);
         }
+        String avStatus = engine.avianStatus(target);
+        if (avStatus != null) {
+            plugin.send(s, "<white>Terbang: <aqua>" + avStatus);
+        }
         long combatLeft = combat.remainingCombatSeconds(target.getUniqueId());
         if (combatLeft > 0) {
             plugin.send(s, "<white>Status combat PvP: <red>" + combatLeft + " detik lagi");
