@@ -119,6 +119,14 @@ public final class RaceCommand implements TabExecutor {
         if (mStatus != null) {
             plugin.send(s, "<white>Kelembapan: <aqua>" + mStatus);
         }
+        String pStatus = engine.packStatus(target);
+        if (pStatus != null) {
+            plugin.send(s, "<white>Pack/Koloni: <aqua>" + pStatus);
+        }
+        String kbStatus = engine.knockbackStatus(target);
+        if (kbStatus != null) {
+            plugin.send(s, "<white>Knockback: <gold>" + kbStatus);
+        }
         long combatLeft = combat.remainingCombatSeconds(target.getUniqueId());
         if (combatLeft > 0) {
             plugin.send(s, "<white>Status combat PvP: <red>" + combatLeft + " detik lagi");

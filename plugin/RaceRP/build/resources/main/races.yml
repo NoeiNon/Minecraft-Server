@@ -8,9 +8,11 @@
 #   reserved-for   : catatan siapa pemilik ras (hanya label, tidak dipaksakan)
 #   unless         : kondisi yang MEMATIKAN SEMUA efek pasif ras ini
 #   effects        : daftar efek pasif (potion effect, 2 detik looping tanpa suara)
+#   pack-effects   : efek aktif/stack jika ada ras sama dalam radius tertentu (Canids, Sheep)
 #   drains         : debuff berupa damage berkala (mis. kepala keluar air)
 #   moisture       : mekanik kelembapan kulit (Amphibie)
-#   combat-buff    : buff otomatis saat masuk combat PvP dengan durasi & cooldown (Phantera)
+#   combat-buff    : buff otomatis saat masuk combat PvP dengan durasi & cooldown (Phantera, Cattle)
+#   knockback-counter: knockback balasan 1x dalam jendela awal masuk combat PvP (Cattle)
 #   ability        : kemampuan aktif manual dengan durasi dan cooldown
 #   fall-damage    : pengali damage jatuh (efek "Feather Falling")
 #   flight         : kemampuan terbang
@@ -25,7 +27,7 @@
 # Kondisi yang tersedia:
 #   in_water, underwater, wet, on_land, in_rain, in_water_or_rain, on_ground, airborne,
 #   flying, gliding, sneaking, sprinting, in_combat, recently_hit, day, night, sunlight,
-#   overworld, nether, end, low_health, hungry, on_fire
+#   dark, night_or_dark, overworld, nether, end, low_health, hungry, on_fire
 #   Awali dengan "!" (diapit tanda kutip) untuk kebalikan: "!underwater".
 #   Gabungkan dengan + untuk "dan": "recently_hit+on_land" = baru dipukul DAN di darat.
 #
@@ -125,6 +127,8 @@ races:
       - type: speed
         amplifier: 0
         unless: [in_combat]           # hit / kena hit player -> Speed hilang (30 detik)
+      - type: night_vision
+        when: [dark]                  # otomatis aktif di area gelap
     drains:
       - id: hydrophobia
         when: [in_water_or_rain]      # air atau hujan -> damage; salju tidak terhitung
@@ -144,6 +148,8 @@ races:
       - type: speed
         amplifier: 0
         unless: [in_combat]           # hit / kena hit player -> Speed hilang (30 detik)
+      - type: night_vision
+        when: [dark]                  # otomatis aktif di area gelap
     combat-buff:
       name: "Predator"
       duration-seconds: 60            # bertahan maks 1 menit
@@ -156,38 +162,78 @@ races:
       multiplier: 0.76                # setara Feather Falling II (kurangi 24%)
       no-stack-feather-falling: true
 
-  # ---------------- BEASTFOLK: CANINE (aturan belum dibuat) ----------------
+  # ---------------- BEASTFOLK: CANINE ----------------
   canids:
     display: "Canine: Canids"
     category: beastfolk
-    description: "(aturan belum diatur)"
+    description: "Petarung pack. Strength aktif saat combat PvP bersama sesama Canids."
     effects:
+      - type: night_vision
+        when: [dark]                  # otomatis aktif di area gelap
+    pack-effects:
       - type: strength
-        amplifier: 0
+        base-amplifier: 0
+        radius: 10                    # radius 10 blok dari Canids lain
+        players-per-level: 0          # tetap level 1 (tidak stack)
+        max-level: 1
+        require-combat: true          # hanya aktif saat combat PvP dan tidak sendirian
 
   vulpean:
     display: "Canine: Vulpean"
     category: beastfolk
-    description: "(aturan belum diatur)"
+    description: "Cepat di malam hari, penglihatan tajam di gelap."
     effects:
       - type: speed
         amplifier: 0
-      - type: jump_boost
-        amplifier: 0
+        when: [night]                 # hanya aktif saat malam hari
+        unless: [in_combat]           # hilang saat combat PvP (mob diabaikan)
+      - type: night_vision
+        when: [dark]                  # otomatis aktif di area gelap
 
-  # ---------------- BEASTFOLK LAIN (belum dirombak) ----------------
-  bovidae:
-    display: "Bovidae"
+  # ---------------- BEASTFOLK: BOVIDAE ----------------
+  cattle:
+    display: "Bovidae: Cattle"
     category: beastfolk
-    description: "Domba dan kambing. Lincah melompat, tapi lemah dalam serangan."
+    description: "Tahan banting dengan Resistance I, charge Speed II & knockback awal combat."
+    effects:
+      - type: resistance
+        amplifier: 0                  # tetap level 1, tidak stack
+      - type: darkness
+        amplifier: 0
+        when: [night_or_dark]         # malam hari atau ruangan gelap/minim cahaya
+    combat-buff:
+      name: "Charge"
+      duration-seconds: 5             # Speed II selama 5 detik pertama combat
+      cooldown-seconds: 300           # cooldown 5 menit (tetap recharge setelah combat selesai)
+      stop-on-combat-end: false
+      effects:
+        - type: speed
+          amplifier: 1                # Speed II
+    knockback-counter:
+      window-seconds: 5               # aktif 1x saat terkena hit dalam 5 detik pertama combat
+      horizontal: 1.2
+      vertical: 0.45
+
+  sheep:
+    display: "Bovidae: Sheep"
+    category: beastfolk
+    description: "Hidup berkelompok. Resistance stack per 2 Sheep (maks Lv 5), Jump Boost personal."
     effects:
       - type: jump_boost
-        amplifier: 1
-        unless: [in_combat]
+        amplifier: 0
+        unless: [in_combat]           # hilang saat combat PvP (mob diabaikan)
+      - type: darkness
+        amplifier: 0
+        when: [night_or_dark]         # malam hari atau ruangan gelap/minim cahaya
+    pack-effects:
       - type: resistance
-        amplifier: 0
-      - type: weakness
-        amplifier: 0
+        base-amplifier: 0
+        radius: 15                    # tetap aktif saat combat jika ada Sheep lain dalam 15 blok
+        players-per-level: 2          # +1 level setiap 2 Sheep (2->Lv1, 4->Lv2, ..., 10+->Lv5)
+        max-level: 5
+        require-combat: false
+
+  # ---------------- BEASTFOLK LAIN (belum dirombak) ----------------
 
   avian:
     display: "Avian"

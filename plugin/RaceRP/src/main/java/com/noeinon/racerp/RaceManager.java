@@ -6,7 +6,9 @@ import com.noeinon.racerp.Race.DrainSpec;
 import com.noeinon.racerp.Race.EffectSpec;
 import com.noeinon.racerp.Race.FallSpec;
 import com.noeinon.racerp.Race.FlightSpec;
+import com.noeinon.racerp.Race.KnockbackCounterSpec;
 import com.noeinon.racerp.Race.MoistureSpec;
+import com.noeinon.racerp.Race.PackEffectSpec;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.configuration.ConfigurationSection;
@@ -122,9 +124,11 @@ public final class RaceManager {
                 s.getBoolean("admin-only", false),
                 checked(s.getStringList("unless"), id),
                 parseEffects(s.getMapList("effects"), id),
+                parsePackEffects(s.getMapList("pack-effects"), id),
                 parseDrains(s.getMapList("drains"), id),
                 parseAbility(s.getConfigurationSection("ability"), id),
                 parseCombatBuff(s.getConfigurationSection("combat-buff"), id),
+                parseKnockbackCounter(s.getConfigurationSection("knockback-counter")),
                 parseMoisture(s.getConfigurationSection("moisture")),
                 parseFall(s.getConfigurationSection("fall-damage"), id),
                 parseFlight(s.getConfigurationSection("flight"), id));
@@ -151,6 +155,41 @@ public final class RaceManager {
                     checked(strings(m.get("unless")), raceId)));
         }
         return List.copyOf(out);
+    }
+
+    private List<PackEffectSpec> parsePackEffects(List<Map<?, ?>> raw, String raceId) {
+        List<PackEffectSpec> out = new ArrayList<>();
+        for (Map<?, ?> m : raw) {
+            String name = String.valueOf(m.get("type")).toLowerCase(Locale.ROOT);
+            PotionEffectType type = null;
+            try {
+                type = Registry.EFFECT.get(NamespacedKey.minecraft(name));
+            } catch (IllegalArgumentException ignored) {
+                // nama tidak valid, ditangani di bawah
+            }
+            if (type == null) {
+                plugin.getLogger().warning("[" + raceId + "] pack-effect tidak dikenal: '" + name + "'");
+                continue;
+            }
+            out.add(new PackEffectSpec(
+                    type,
+                    (int) num(m.get("base-amplifier"), 0),
+                    Math.max(1.0, num(m.get("radius"), 10.0)),
+                    (int) num(m.get("players-per-level"), 0),
+                    Math.max(1, (int) num(m.get("max-level"), 1)),
+                    bool(m.get("require-combat"), false)));
+        }
+        return List.copyOf(out);
+    }
+
+    private KnockbackCounterSpec parseKnockbackCounter(ConfigurationSection s) {
+        if (s == null) {
+            return null;
+        }
+        return new KnockbackCounterSpec(
+                Math.max(1, s.getInt("window-seconds", 5)),
+                Math.max(0.1, s.getDouble("horizontal", 1.2)),
+                Math.max(0.0, s.getDouble("vertical", 0.45)));
     }
 
     private List<DrainSpec> parseDrains(List<Map<?, ?>> raw, String raceId) {

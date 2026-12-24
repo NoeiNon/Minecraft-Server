@@ -5,14 +5,18 @@ import com.noeinon.racerp.Race.CombatBuffSpec;
 import com.noeinon.racerp.Race.DrainSpec;
 import com.noeinon.racerp.Race.EffectSpec;
 import com.noeinon.racerp.Race.FlightSpec;
+import com.noeinon.racerp.Race.KnockbackCounterSpec;
 import com.noeinon.racerp.Race.MoistureSpec;
+import com.noeinon.racerp.Race.PackEffectSpec;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
+import org.bukkit.World;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.Vector;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -39,9 +43,13 @@ public final class RaceEngine {
         long abilityUntil;
         long cooldownUntil;
 
-        // Combat-buff otomatis (mis. Phantera Strength)
+        // Combat-buff otomatis (mis. Phantera Strength, Cattle Speed II)
         long combatBuffUntil;
         long combatBuffCooldownUntil;
+
+        // Knockback balasan 1x (Cattle)
+        long kbWindowUntil;
+        boolean kbUsed;
 
         // Moisture Amphibie
         long lastUpdateMs;
@@ -105,6 +113,7 @@ public final class RaceEngine {
                     desired.merge(e.type(), e.amplifier(), Math::max);
                 }
             }
+            handlePackEffects(p, race, desired);
         }
 
         // 2. Combat-buff otomatis (mis. Strength Phantera saat combat PvP)
@@ -136,23 +145,34 @@ public final class RaceEngine {
 
     // ------------------------------------------------------------------ efek
 
+    // Night Vision berkedip di vanilla jika durasi < 200 tick (10 detik).
+    // Durasi 12 detik mencegah kedip, tetapi tetap langsung dicabut saat keluar area gelap.
+    private static final int NIGHT_VISION_REFRESH_TICKS = 240;
+
+    private int durationFor(PotionEffectType type) {
+        return type.equals(PotionEffectType.NIGHT_VISION)
+                ? Math.max(refreshTicks, NIGHT_VISION_REFRESH_TICKS)
+                : refreshTicks;
+    }
+
     private void applyEffects(Player p, Runtime rt, Map<PotionEffectType, Integer> desired) {
         for (Map.Entry<PotionEffectType, Integer> en : desired.entrySet()) {
             PotionEffectType type = en.getKey();
             int amp = en.getValue();
+            int targetDuration = durationFor(type);
             PotionEffect current = p.getPotionEffect(type);
             // Jangan menimpa efek eksternal (mis. potion) yang lebih kuat atau lebih lama,
             // bahkan jika tipe efek ini sebelumnya diberikan oleh plugin.
             if (current != null) {
                 boolean stronger = current.getAmplifier() > amp;
-                boolean longer = current.getAmplifier() == amp && current.getDuration() > refreshTicks + 5;
+                boolean longer = current.getAmplifier() == amp && current.getDuration() > targetDuration + 5;
                 if (stronger || longer) {
                     rt.applied.remove(type);
                     continue;
                 }
             }
             // ambient=false, particles=configurable (default false), icon=true -> tanpa suara efek
-            p.addPotionEffect(new PotionEffect(type, refreshTicks, amp, false, particles, true));
+            p.addPotionEffect(new PotionEffect(type, targetDuration, amp, false, particles, true));
             rt.applied.add(type);
         }
 
@@ -161,13 +181,107 @@ public final class RaceEngine {
             PotionEffectType type = it.next();
             if (!desired.containsKey(type)) {
                 PotionEffect current = p.getPotionEffect(type);
-                // Hanya cabut jika durasinya pendek (efek buatan plugin ini).
-                if (current != null && current.getDuration() <= refreshTicks + 5) {
+                int maxPluginDuration = durationFor(type) + 5;
+                // Hanya cabut jika durasinya milik efek plugin ini.
+                if (current != null && current.getDuration() <= maxPluginDuration) {
                     p.removePotionEffect(type);
                 }
                 it.remove();
             }
         }
+    }
+
+    // ------------------------------------------------------------------ efek pack / koloni (Canids, Sheep)
+
+    private void handlePackEffects(Player p, Race race, Map<PotionEffectType, Integer> desired) {
+        if (race.packEffects().isEmpty()) {
+            return;
+        }
+        boolean inCombat = combat.inCombat(p.getUniqueId());
+        for (PackEffectSpec pe : race.packEffects()) {
+            if (pe.requireCombat() && !inCombat) {
+                continue;
+            }
+            int others = countNearbySameRace(p, race.id(), pe.radius());
+            if (others <= 0) {
+                continue;
+            }
+            int amp;
+            if (pe.playersPerLevel() <= 0) {
+                amp = pe.baseAmplifier();
+            } else {
+                int total = others + 1;
+                int level = Math.min(pe.maxLevel(), Math.max(1, total / pe.playersPerLevel()));
+                amp = pe.baseAmplifier() + level - 1;
+            }
+            desired.merge(pe.type(), amp, Math::max);
+        }
+    }
+
+    private int countNearbySameRace(Player p, String raceId, double radius) {
+        World w = p.getWorld();
+        double radiusSq = radius * radius;
+        int count = 0;
+        for (Player other : w.getPlayers()) {
+            if (other.equals(p) || other.isDead()) {
+                continue;
+            }
+            GameMode gm = other.getGameMode();
+            if (gm == GameMode.CREATIVE || gm == GameMode.SPECTATOR) {
+                continue;
+            }
+            Race otherRace = races.getRace(other);
+            if (otherRace == null || !otherRace.id().equals(raceId)) {
+                continue;
+            }
+            if (other.getLocation().distanceSquared(p.getLocation()) <= radiusSq) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    // ------------------------------------------------------------------ knockback balasan (Cattle)
+
+    /** Dipanggil saat pemain baru memasuki status combat PvP (transisi dari tidak combat -> combat). */
+    public void onEnterCombat(Player p) {
+        Race race = races.getRace(p);
+        if (race == null || race.knockbackCounter() == null) {
+            return;
+        }
+        Runtime rt = runtime.computeIfAbsent(p.getUniqueId(), k -> new Runtime());
+        rt.kbWindowUntil = System.currentTimeMillis() + race.knockbackCounter().windowSeconds() * 1000L;
+        rt.kbUsed = false;
+    }
+
+    /** Dipanggil saat pemain terkena hit dari player lain (PvP). Memicu knockback 1x dalam jendela awal combat. */
+    public void tryKnockbackCounter(Player victim, Player attacker) {
+        Race race = races.getRace(victim);
+        if (race == null || race.knockbackCounter() == null) {
+            return;
+        }
+        KnockbackCounterSpec kb = race.knockbackCounter();
+        Runtime rt = runtime.computeIfAbsent(victim.getUniqueId(), k -> new Runtime());
+        long now = System.currentTimeMillis();
+        if (rt.kbUsed || now > rt.kbWindowUntil) {
+            return;
+        }
+        rt.kbUsed = true;
+        Vector dir = attacker.getLocation().toVector().subtract(victim.getLocation().toVector());
+        dir.setY(0);
+        if (dir.lengthSquared() < 1e-4) {
+            dir = attacker.getLocation().getDirection().multiply(-1).setY(0);
+        }
+        if (dir.lengthSquared() < 1e-4) {
+            dir = new Vector(1, 0, 0);
+        }
+        Vector push = dir.normalize().multiply(kb.horizontal()).setY(kb.vertical());
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (attacker.isOnline() && !attacker.isDead()) {
+                attacker.setVelocity(push);
+            }
+        });
+        plugin.actionBar(victim, "<gold>Knockback balasan aktif!");
     }
 
     // ------------------------------------------------------------------ combat-buff (Phantera)
@@ -433,13 +547,54 @@ public final class RaceEngine {
         return pct + state + " | Hit PvP: " + rt.pvpHitsReceived + "/" + ms.hitThreshold();
     }
 
+    public String packStatus(Player p) {
+        Race race = races.getRace(p);
+        if (race == null || race.packEffects().isEmpty()) {
+            return null;
+        }
+        PackEffectSpec pe = race.packEffects().get(0);
+        int others = countNearbySameRace(p, race.id(), pe.radius());
+        int total = others + 1;
+        String base = total + " pemain dalam radius " + ((int) pe.radius()) + " blok";
+        if (others <= 0) {
+            return base + " (sendirian - efek mati)";
+        }
+        if (pe.playersPerLevel() > 0) {
+            int level = Math.min(pe.maxLevel(), Math.max(1, total / pe.playersPerLevel()));
+            return base + " (aktif, Lv " + (pe.baseAmplifier() + level) + "/" + pe.maxLevel() + ")";
+        }
+        if (pe.requireCombat() && !combat.inCombat(p.getUniqueId())) {
+            return base + " (siap - aktif saat combat PvP)";
+        }
+        return base + " (aktif)";
+    }
+
+    public String knockbackStatus(Player p) {
+        Race race = races.getRace(p);
+        if (race == null || race.knockbackCounter() == null) {
+            return null;
+        }
+        Runtime rt = runtime.get(p.getUniqueId());
+        if (rt == null || !combat.inCombat(p.getUniqueId())) {
+            return "siap (saat masuk combat PvP)";
+        }
+        long now = System.currentTimeMillis();
+        if (rt.kbUsed) {
+            return "terpakai (reset saat keluar combat)";
+        }
+        if (now <= rt.kbWindowUntil) {
+            return "aktif (" + ((rt.kbWindowUntil - now + 999) / 1000) + " detik tersisa)";
+        }
+        return "habis waktu (reset saat keluar combat)";
+    }
+
     // ------------------------------------------------------------------ bersih-bersih
 
     private void cleanup(Player p, Runtime rt) {
         if (!rt.applied.isEmpty()) {
             for (PotionEffectType type : rt.applied) {
                 PotionEffect current = p.getPotionEffect(type);
-                if (current != null && current.getDuration() <= refreshTicks + 5) {
+                if (current != null && current.getDuration() <= durationFor(type) + 5) {
                     p.removePotionEffect(type);
                 }
             }

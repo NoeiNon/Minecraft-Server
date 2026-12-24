@@ -15,15 +15,30 @@ public record Race(
         boolean adminOnly,
         List<String> unless,
         List<EffectSpec> effects,
+        List<PackEffectSpec> packEffects,
         List<DrainSpec> drains,
         AbilitySpec ability,
         CombatBuffSpec combatBuff,
+        KnockbackCounterSpec knockbackCounter,
         MoistureSpec moisture,
         FallSpec fall,
         FlightSpec flight) {
 
     /** Efek potion pasif, aktif jika semua "when" benar dan tidak ada "unless" yang benar. */
     public record EffectSpec(PotionEffectType type, int amplifier, List<String> when, List<String> unless) {
+    }
+
+    /** Efek yang aktif/ter-stack jika ada pemain lain dengan ras sama dalam radius tertentu. */
+    public record PackEffectSpec(PotionEffectType type,
+                                 int baseAmplifier,
+                                 double radius,
+                                 int playersPerLevel,
+                                 int maxLevel,
+                                 boolean requireCombat) {
+    }
+
+    /** Efek knockback balasan 1x saat terkena hit dalam jendela awal masuk combat PvP (mis. Cattle). */
+    public record KnockbackCounterSpec(int windowSeconds, double horizontal, double vertical) {
     }
 
     /** Debuff berupa damage berkala (mis. kepala keluar dari air). */

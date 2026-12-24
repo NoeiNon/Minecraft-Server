@@ -20,7 +20,7 @@ public final class Conditions {
     public static final Set<String> KNOWN = Set.of(
             "in_water", "underwater", "wet", "on_land", "in_rain", "in_water_or_rain",
             "on_ground", "airborne", "flying", "gliding", "sneaking", "sprinting",
-            "in_combat", "recently_hit", "day", "night", "sunlight",
+            "in_combat", "recently_hit", "day", "night", "sunlight", "dark", "night_or_dark",
             "overworld", "nether", "end", "low_health", "hungry", "on_fire");
 
     private final CombatTracker combat;
@@ -102,6 +102,8 @@ public final class Conditions {
             case "day" -> isDay(p.getWorld());
             case "night" -> isNight(p);
             case "sunlight" -> isSunlight(p);
+            case "dark" -> isDark(p);
+            case "night_or_dark" -> isNight(p) || isDark(p);
             case "overworld" -> p.getWorld().getEnvironment() == World.Environment.NORMAL;
             case "nether" -> p.getWorld().getEnvironment() == World.Environment.NETHER;
             case "end" -> p.getWorld().getEnvironment() == World.Environment.THE_END;
@@ -136,6 +138,21 @@ public final class Conditions {
                 && isDay(w)
                 && !w.hasStorm()
                 && p.getEyeLocation().getBlock().getLightFromSky() >= 15;
+    }
+
+    /** Area gelap: efektif cahaya <= 7 (gua, ruangan minim cahaya, atau malam tanpa obor). */
+    public boolean isDark(Player p) {
+        World w = p.getWorld();
+        Block b = p.getEyeLocation().getBlock();
+        int blockLight = b.getLightFromBlocks();
+        int skyLight = b.getLightFromSky();
+        int effectiveSky;
+        if (w.getEnvironment() == World.Environment.NORMAL) {
+            effectiveSky = isDay(w) ? skyLight : Math.min(skyLight, 4);
+        } else {
+            effectiveSky = 0;
+        }
+        return Math.max(blockLight, effectiveSky) <= 7;
     }
 
     private boolean isWet(Player p) {

@@ -46,9 +46,21 @@ public final class RaceListener implements Listener {
         if (attacker.equals(victim)) {
             return;
         }
+        boolean victimWasInCombat = combat.inCombat(victim.getUniqueId());
+        boolean attackerWasInCombat = combat.inCombat(attacker.getUniqueId());
+
         combat.markHit(victim.getUniqueId());
         combat.markCombat(attacker.getUniqueId());
+
+        if (!victimWasInCombat) {
+            engine.onEnterCombat(victim);
+        }
+        if (!attackerWasInCombat) {
+            engine.onEnterCombat(attacker);
+        }
         engine.onPvpHitReceived(victim);
+        engine.tryKnockbackCounter(victim, attacker);
+
         refreshNextTick(victim);
         refreshNextTick(attacker);
     }
