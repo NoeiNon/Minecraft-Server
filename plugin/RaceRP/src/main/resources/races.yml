@@ -23,8 +23,8 @@
 #     unless: [daftar kondisi]  -> efek mati jika SALAH SATU kondisi benar
 #
 # Kondisi yang tersedia:
-#   in_water, underwater, wet, on_land, in_rain, on_ground, airborne, flying,
-#   gliding, sneaking, sprinting, in_combat, recently_hit, day, night, sunlight,
+#   in_water, underwater, wet, on_land, in_rain, in_water_or_rain, on_ground, airborne,
+#   flying, gliding, sneaking, sprinting, in_combat, recently_hit, day, night, sunlight,
 #   overworld, nether, end, low_health, hungry, on_fire
 #   Awali dengan "!" (diapit tanda kutip) untuk kebalikan: "!underwater".
 #   Gabungkan dengan + untuk "dan": "recently_hit+on_land" = baru dipukul DAN di darat.
@@ -116,20 +116,22 @@ races:
       damage: 1.0
       damage-interval-seconds: 1.5
 
-  kelpie:
-    display: "Kelpie"
-    category: seafolk
-    description: "(belum diatur)"
-
   # ---------------- BEASTFOLK: FELINE ----------------
   lynx:
     display: "Feline: Lynx"
     category: beastfolk
-    description: "Lincah dan ringan saat jatuh. Speed hilang saat combat PvP."
+    description: "Lincah dan ringan saat jatuh. Speed hilang saat combat PvP. Benci air dan hujan (aman di salju)."
     effects:
       - type: speed
         amplifier: 0
         unless: [in_combat]           # hit / kena hit player -> Speed hilang (30 detik)
+    drains:
+      - id: hydrophobia
+        when: [in_water_or_rain]      # air atau hujan -> damage; salju tidak terhitung
+        damage: 1.0                   # 1.0 = setengah hati
+        interval-seconds: 2.0
+        damage-type: starve           # damage biasa, tanpa efek api
+        visual-fire: false
     fall-damage:
       multiplier: 0.76                # setara Feather Falling II (kurangi 24%)
       no-stack-feather-falling: true  # tidak ter-stack dengan sepatu Feather Falling

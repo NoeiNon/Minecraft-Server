@@ -18,10 +18,10 @@ import java.util.Set;
 public final class Conditions {
 
     public static final Set<String> KNOWN = Set.of(
-            "in_water", "underwater", "wet", "on_land", "in_rain", "on_ground", "airborne",
-            "flying", "gliding", "sneaking", "sprinting", "in_combat", "recently_hit",
-            "day", "night", "sunlight", "overworld", "nether", "end",
-            "low_health", "hungry", "on_fire");
+            "in_water", "underwater", "wet", "on_land", "in_rain", "in_water_or_rain",
+            "on_ground", "airborne", "flying", "gliding", "sneaking", "sprinting",
+            "in_combat", "recently_hit", "day", "night", "sunlight",
+            "overworld", "nether", "end", "low_health", "hungry", "on_fire");
 
     private final CombatTracker combat;
     private boolean rainCountsAsWater;
@@ -90,6 +90,7 @@ public final class Conditions {
             case "wet" -> isWet(p);
             case "on_land" -> !isWet(p);
             case "in_rain" -> isInRain(p);
+            case "in_water_or_rain" -> isInWater(p) || isInRain(p);
             case "on_ground" -> p.isOnGround();
             case "airborne" -> !p.isOnGround() && !isInWater(p);
             case "flying" -> p.isFlying() || p.isGliding();

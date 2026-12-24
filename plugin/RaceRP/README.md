@@ -32,7 +32,7 @@ Alias: `/race`. Ras tiap pemain tersimpan permanen di data pemain (tidak hilang 
 |---|---|
 | Aquatic (`siren`, `merrow`) | Dolphin's Grace (hilang saat combat PvP 30 detik) + Conduit Power (tetap). Kepala keluar air (hujan tidak dihitung): 0.5 hati tiap 2 detik tanpa efek api (`STARVE`). Kaki di darat: Slowness III. |
 | Amphibie (`silkies`, `orkney`) | Conduit Power hanya saat di air. Moisture 30 menit (malam +5 menit = 35 menit, terik matahari 3x lebih cepat habis). Hujan melindungi kulit & memulihkan bleed setelah 5 detik. 5x hit PvP memicu kering/berdarah (0.5 hati tiap 1.5 detik). Reset moisture & bleed: kepala menyelam di air 5 detik. |
-| Feline (`lynx`, `phantera`) | Speed hilang saat combat PvP (30 detik; mob diabaikan). Phantera punya Strength otomatis saat combat PvP (maks 1 menit, berhenti saat keluar combat, cooldown 5 menit). Keduanya punya pengurangan fall damage setara Feather Falling II tanpa stack sepatu Feather Falling dan tanpa memperlambat jatuh. |
+| Feline (`lynx`, `phantera`) | Speed hilang saat combat PvP (30 detik; mob diabaikan). **Lynx** terkena damage (0.5 hati tiap 2 detik) saat menyentuh air atau hujan (salju tidak berefek). **Phantera** punya Strength otomatis saat combat PvP (maks 1 menit, berhenti saat keluar combat, cooldown 5 menit). Keduanya punya pengurangan fall damage setara Feather Falling II tanpa stack sepatu Feather Falling dan tanpa memperlambat jatuh. |
 | Canine (`canids`, `vulpean`) | Canids: Strength. Vulpean: Speed + Jump Boost. (Aturan tambahan belum dibuat.) |
 | Ras lain (Bovidae, Avian, dll) | Belum dirombak (dibiarkan apa adanya). |
 
