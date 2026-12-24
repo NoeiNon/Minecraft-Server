@@ -7,16 +7,18 @@
 #   admin-only     : true = tidak bisa dipilih pemain, hanya lewat /race set
 #   reserved-for   : catatan siapa pemilik ras (hanya label, tidak dipaksakan)
 #   unless         : kondisi yang MEMATIKAN SEMUA efek pasif ras ini
-#   effects        : daftar efek pasif (potion effect)
-#   drains         : debuff berupa damage berkala (mis. kering di darat)
-#   ability        : kemampuan aktif dengan durasi dan cooldown
+#   effects        : daftar efek pasif (potion effect, 2 detik looping tanpa suara)
+#   drains         : debuff berupa damage berkala (mis. kepala keluar air)
+#   moisture       : mekanik kelembapan kulit (Amphibie)
+#   combat-buff    : buff otomatis saat masuk combat PvP dengan durasi & cooldown (Phantera)
+#   ability        : kemampuan aktif manual dengan durasi dan cooldown
 #   fall-damage    : pengali damage jatuh (efek "Feather Falling")
 #   flight         : kemampuan terbang
 #
-# Efek (effects / ability.effects):
+# Efek (effects / ability.effects / combat-buff.effects):
 #   - type: nama potion vanilla (speed, strength, resistance, weakness, slowness,
 #           jump_boost, slow_falling, dolphins_grace, conduit_power, dll)
-#     amplifier: 0 = level I, 1 = level II, dst (bawaan 0)
+#     amplifier: 0 = level I, 1 = level II, 2 = level III, dst (bawaan 0)
 #     when:   [daftar kondisi]  -> efek aktif HANYA jika SEMUA kondisi benar
 #     unless: [daftar kondisi]  -> efek mati jika SALAH SATU kondisi benar
 #
@@ -24,9 +26,10 @@
 #   in_water, underwater, wet, on_land, in_rain, on_ground, airborne, flying,
 #   gliding, sneaking, sprinting, in_combat, recently_hit, day, night, sunlight,
 #   overworld, nether, end, low_health, hungry, on_fire
-#   Awali dengan ! untuk kebalikan (!on_ground).
+#   Awali dengan "!" (diapit tanda kutip) untuk kebalikan: "!underwater".
 #   Gabungkan dengan + untuk "dan": "recently_hit+on_land" = baru dipukul DAN di darat.
 #
+# Catatan: in_combat dan recently_hit hanya berlaku untuk PvP (sesama player, 30 detik).
 # Setelah mengubah file ini: /race reload
 
 categories:
@@ -39,59 +42,138 @@ categories:
 
 races:
 
-  # ---------------- SEAFOLK ----------------
-  aquatic:
-    display: "Aquatic"
+  # ---------------- SEAFOLK: AQUATIC ----------------
+  siren:
+    display: "Aquatic: Siren"
     category: seafolk
     description: "Penghuni laut sejati. Tidak boleh keluar dari air."
     effects:
       - type: dolphins_grace
-        unless: [recently_hit]        # terkena hit -> Dolphin's Grace hilang
-      - type: conduit_power           # tetap walau terkena hit
+        unless: [in_combat]           # hit / kena hit player -> hilang selama combat (30 detik)
+      - type: conduit_power           # tetap aktif walau combat / mob
+      - type: slowness
+        amplifier: 2                  # Slowness III saat kaki di darat (keluar air)
+        when: ["!in_water"]
     drains:
       - id: dehydration
-        when: [on_land]               # di darat -> hati berkurang + sunburn
+        when: ["!underwater"]         # kepala keluar air (hujan tidak dihitung) -> 0.5 hati
         damage: 1.0                   # 1.0 = setengah hati
-        interval-seconds: 2
-        visual-fire: true             # tampilan terbakar; bukan api asli, jadi Fire Resistance tidak menolong
+        interval-seconds: 2.0
+        damage-type: starve           # damage biasa seperti hunger-bar low, bukan api
+        visual-fire: false
 
-  amphibie:
-    display: "Amphibie"
+  merrow:
+    display: "Aquatic: Merrow"
     category: seafolk
-    description: "Bisa hidup di air maupun darat."
+    description: "Penghuni laut sejati. Tidak boleh keluar dari air."
+    effects:
+      - type: dolphins_grace
+        unless: [in_combat]
+      - type: conduit_power
+      - type: slowness
+        amplifier: 2                  # Slowness III saat kaki di darat (keluar air)
+        when: ["!in_water"]
+    drains:
+      - id: dehydration
+        when: ["!underwater"]
+        damage: 1.0
+        interval-seconds: 2.0
+        damage-type: starve
+        visual-fire: false
+
+  # ---------------- SEAFOLK: AMPHIBIE ----------------
+  silkies:
+    display: "Amphibie: Silkies"
+    category: seafolk
+    description: "Bisa bertahan di darat 30 menit (35 menit malam), butuh air atau hujan."
     effects:
       - type: conduit_power
-        unless: ["recently_hit+on_land"]   # dipukul saat di darat -> Conduit Power hilang
+        when: [in_water]              # Conduit Power hilang di darat, kembali saat di air
+    moisture:
+      duration-seconds: 1800          # 30 menit di udara (normal)
+      night-bonus-seconds: 300        # +5 menit saat malam hari (total 35 menit)
+      sunlight-drain-multiplier: 3.0  # terik matahari langsung -> moisture habis lebih cepat
+      rehydrate-seconds: 5            # kepala menyelam 5 detik -> reset moisture & bleed
+      rain-rehydrates: true           # hujan melindungi dari kering & reset bleed setelah 5 detik
+      hit-threshold: 5                # 5x terkena hit player -> kulit kering & berdarah
+      damage: 1.0                     # setengah hati
+      damage-interval-seconds: 1.5    # setiap 1.5 detik
+
+  orkney:
+    display: "Amphibie: Orkney"
+    category: seafolk
+    description: "Bisa bertahan di darat 30 menit (35 menit malam), butuh air atau hujan."
+    effects:
+      - type: conduit_power
+        when: [in_water]
+    moisture:
+      duration-seconds: 1800
+      night-bonus-seconds: 300
+      sunlight-drain-multiplier: 3.0
+      rehydrate-seconds: 5
+      rain-rehydrates: true
+      hit-threshold: 5
+      damage: 1.0
+      damage-interval-seconds: 1.5
 
   kelpie:
     display: "Kelpie"
     category: seafolk
     description: "(belum diatur)"
 
-  # ---------------- BEASTFOLK ----------------
-  feline:
-    display: "Feline"
+  # ---------------- BEASTFOLK: FELINE ----------------
+  lynx:
+    display: "Feline: Lynx"
     category: beastfolk
-    description: "Kucing dan singa. Punya Rush (Speed) yang diaktifkan manual."
-    unless: [in_combat]               # dalam combat semua efek hilang
-    ability:
-      name: "Rush"
-      duration-seconds: 30
-      cooldown-seconds: 15            # dihitung setelah Rush berakhir
-      cancel-on-combat: true          # kena hit / masuk combat -> Rush langsung berhenti
-      effects:
-        - type: speed
-          amplifier: 1
-
-  canine:
-    display: "Canine"
-    category: beastfolk
-    description: "Anjing dan rubah. Cepat dan kuat."
+    description: "Lincah dan ringan saat jatuh. Speed hilang saat combat PvP."
     effects:
       - type: speed
-        unless: [recently_hit]        # terkena hit -> Speed hilang
-      - type: strength                # Strength tetap
+        amplifier: 0
+        unless: [in_combat]           # hit / kena hit player -> Speed hilang (30 detik)
+    fall-damage:
+      multiplier: 0.76                # setara Feather Falling II (kurangi 24%)
+      no-stack-feather-falling: true  # tidak ter-stack dengan sepatu Feather Falling
 
+  phantera:
+    display: "Feline: Phantera"
+    category: beastfolk
+    description: "Cepat di luar combat, kuat sesaat di dalam combat PvP."
+    effects:
+      - type: speed
+        amplifier: 0
+        unless: [in_combat]           # hit / kena hit player -> Speed hilang (30 detik)
+    combat-buff:
+      name: "Predator"
+      duration-seconds: 60            # bertahan maks 1 menit
+      cooldown-seconds: 300           # cooldown 5 menit setelah berakhir / keluar combat
+      stop-on-combat-end: true        # berhenti saat keluar combat PvP
+      effects:
+        - type: strength
+          amplifier: 0
+    fall-damage:
+      multiplier: 0.76                # setara Feather Falling II (kurangi 24%)
+      no-stack-feather-falling: true
+
+  # ---------------- BEASTFOLK: CANINE (aturan belum dibuat) ----------------
+  canids:
+    display: "Canine: Canids"
+    category: beastfolk
+    description: "(aturan belum diatur)"
+    effects:
+      - type: strength
+        amplifier: 0
+
+  vulpean:
+    display: "Canine: Vulpean"
+    category: beastfolk
+    description: "(aturan belum diatur)"
+    effects:
+      - type: speed
+        amplifier: 0
+      - type: jump_boost
+        amplifier: 0
+
+  # ---------------- BEASTFOLK LAIN (belum dirombak) ----------------
   bovidae:
     display: "Bovidae"
     category: beastfolk
@@ -99,7 +181,7 @@ races:
     effects:
       - type: jump_boost
         amplifier: 1
-        unless: [in_combat]           # dalam combat -> Jump Boost hilang
+        unless: [in_combat]
       - type: resistance
         amplifier: 0
       - type: weakness
@@ -112,13 +194,14 @@ races:
     effects:
       - type: slowness
         amplifier: 0
-        when: [on_ground]             # Slowness hanya di tanah
+        when: [on_ground]
     fall-damage:
-      multiplier: 0.25                # kira-kira setara Feather Falling tinggi
-      unless: [recently_hit]          # terkena hit -> Feather Falling hilang
+      multiplier: 0.25
+      unless: [recently_hit]
+      no-stack-feather-falling: true
     flight:
-      enabled: true                   # false = Avian tidak bisa terbang sama sekali
-      unless: [in_combat]             # dalam combat tidak bisa terbang
+      enabled: true
+      unless: [in_combat]
 
   crocodilia:
     display: "Reptile: Crocodilia"
@@ -136,7 +219,7 @@ races:
       - type: resistance
         amplifier: 0
       - type: slow_falling
-        unless: [in_combat]           # dalam combat -> Slow Falling hilang
+        unless: [in_combat]
 
   # ---------------- NYMPH ----------------
   elf:

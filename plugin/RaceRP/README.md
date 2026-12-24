@@ -26,24 +26,20 @@ Dikompilasi terhadap Paper API, jadi jar yang sama jalan di Paper maupun Purpur.
 
 Alias: `/race`. Ras tiap pemain tersimpan permanen di data pemain (tidak hilang saat restart).
 
-## Aturan ras yang sudah dibuat
+## Aturan ras yang sudah dirombak
 
-| Ras | Aturan |
+| Kategori / Subras | Aturan |
 |---|---|
-| Aquatic | Dolphin's Grace (hilang saat terkena hit) + Conduit Power (tetap). Di darat: damage berkala + tampilan terbakar. Fire Resistance tidak menolong karena damage-nya bukan api (tipe `DRY_OUT`). |
-| Amphibie | Conduit Power. Hilang jika terkena hit saat di darat. |
-| Feline | Tidak ada efek pasif. Kemampuan **Rush** (Speed II): aktif 30 detik, cooldown 15 detik setelah selesai. Kena hit atau masuk combat: Rush langsung berhenti dan semua efek hilang. |
-| Canine | Speed (hilang saat terkena hit) + Strength (tetap). |
-| Bovidae | Jump Boost (hilang saat combat) + Resistance I + Weakness I. |
-| Avian | Slowness hanya saat di tanah. Damage jatuh dikurangi 75% (hilang saat terkena hit). Bisa terbang, tapi tidak saat combat. |
-| Crocodilia | Resistance I. |
-| Dragonian | Resistance I + Slow Falling (hilang saat combat). |
-| Kelpie, Elf, Dark Elf, Fairy, Human | Belum ada efek (kosong, tinggal diisi). |
-| 7 Heavenly Virtue, 7 Deadly Sins | Ras admin-only, belum ada efek. Hanya Charity, Lust, dan Sloth yang namanya diberikan. Sisanya memakai nama kanonik sementara. |
+| Aquatic (`siren`, `merrow`) | Dolphin's Grace (hilang saat combat PvP 30 detik) + Conduit Power (tetap). Kepala keluar air (hujan tidak dihitung): 0.5 hati tiap 2 detik tanpa efek api (`STARVE`). Kaki di darat: Slowness III. |
+| Amphibie (`silkies`, `orkney`) | Conduit Power hanya saat di air. Moisture 30 menit (malam +5 menit = 35 menit, terik matahari 3x lebih cepat habis). Hujan melindungi kulit & memulihkan bleed setelah 5 detik. 5x hit PvP memicu kering/berdarah (0.5 hati tiap 1.5 detik). Reset moisture & bleed: kepala menyelam di air 5 detik. |
+| Feline (`lynx`, `phantera`) | Speed hilang saat combat PvP (30 detik; mob diabaikan). Phantera punya Strength otomatis saat combat PvP (maks 1 menit, berhenti saat keluar combat, cooldown 5 menit). Keduanya punya pengurangan fall damage setara Feather Falling II tanpa stack sepatu Feather Falling dan tanpa memperlambat jatuh. |
+| Canine (`canids`, `vulpean`) | Canids: Strength. Vulpean: Speed + Jump Boost. (Aturan tambahan belum dibuat.) |
+| Ras lain (Bovidae, Avian, dll) | Belum dirombak (dibiarkan apa adanya). |
 
 Definisi:
-- **Terkena hit** (`recently_hit`): dipukul makhluk lain dalam `hit-suppress-seconds` terakhir (bawaan 10 detik).
-- **Combat** (`in_combat`): memukul atau dipukul dalam `combat-seconds` terakhir (bawaan 10 detik).
+- **Combat PvP** (`in_combat`): memukul atau dipukul **player** lain dalam `combat-seconds` terakhir (bawaan **30 detik**). Mob tidak dihitung.
+- **Terkena hit PvP** (`recently_hit`): dipukul **player** lain dalam `hit-suppress-seconds` terakhir (bawaan **30 detik**).
+- **Durasi efek**: `effect-duration-seconds` (bawaan **2 detik** / 40 tick), di-loop tanpa suara dan tanpa partikel.
 
 ## Menambah atau mengubah ras
 

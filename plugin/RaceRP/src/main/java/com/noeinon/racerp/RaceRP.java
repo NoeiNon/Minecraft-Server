@@ -34,7 +34,7 @@ public final class RaceRP extends JavaPlugin {
 
         PluginCommand cmd = getCommand("race");
         if (cmd != null) {
-            RaceCommand handler = new RaceCommand(this, races, engine);
+            RaceCommand handler = new RaceCommand(this, races, engine, combat);
             cmd.setExecutor(handler);
             cmd.setTabCompleter(handler);
         }
@@ -56,10 +56,12 @@ public final class RaceRP extends JavaPlugin {
         int interval = Math.max(2, getConfig().getInt("tick-interval-ticks", 10));
 
         combat.configure(
-                getConfig().getDouble("combat-seconds", 10.0),
-                getConfig().getDouble("hit-suppress-seconds", 10.0));
+                getConfig().getDouble("combat-seconds", 30.0),
+                getConfig().getDouble("hit-suppress-seconds", 30.0));
         conditions.configure(getConfig().getBoolean("rain-counts-as-water", false));
-        engine.configure(interval, getConfig().getBoolean("show-effect-particles", false));
+        engine.configure(
+                getConfig().getDouble("effect-duration-seconds", 2.0),
+                getConfig().getBoolean("show-effect-particles", false));
 
         engine.resetAll();
         races.load();

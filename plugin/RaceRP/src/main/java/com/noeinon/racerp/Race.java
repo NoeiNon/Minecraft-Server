@@ -1,5 +1,6 @@
 package com.noeinon.racerp;
 
+import org.bukkit.damage.DamageType;
 import org.bukkit.potion.PotionEffectType;
 
 import java.util.List;
@@ -16,6 +17,8 @@ public record Race(
         List<EffectSpec> effects,
         List<DrainSpec> drains,
         AbilitySpec ability,
+        CombatBuffSpec combatBuff,
+        MoistureSpec moisture,
         FallSpec fall,
         FlightSpec flight) {
 
@@ -23,18 +26,34 @@ public record Race(
     public record EffectSpec(PotionEffectType type, int amplifier, List<String> when, List<String> unless) {
     }
 
-    /** Debuff berupa damage berkala (mis. kering di darat). */
+    /** Debuff berupa damage berkala (mis. kepala keluar dari air). */
     public record DrainSpec(String id, List<String> when, List<String> unless,
-                            double damage, double intervalSeconds, boolean visualFire) {
+                            double damage, double intervalSeconds, DamageType damageType, boolean visualFire) {
     }
 
-    /** Kemampuan aktif dengan durasi dan cooldown (mis. Rush Feline). */
+    /** Kemampuan aktif dengan durasi dan cooldown (mis. Rush). */
     public record AbilitySpec(String name, List<EffectSpec> effects,
                               int durationSeconds, int cooldownSeconds, boolean cancelOnCombat) {
     }
 
+    /** Buff otomatis saat masuk combat PvP dengan durasi maks dan cooldown (mis. Phantera). */
+    public record CombatBuffSpec(String name, List<EffectSpec> effects,
+                                 int durationSeconds, int cooldownSeconds, boolean stopOnCombatEnd) {
+    }
+
+    /** Mekanik kelembapan kulit untuk Amphibie (moisture, hujan, malam, terik matahari, hit PvP). */
+    public record MoistureSpec(double durationSeconds,
+                               double nightBonusSeconds,
+                               double sunlightDrainMultiplier,
+                               double rehydrateSeconds,
+                               boolean rainRehydrates,
+                               int hitThreshold,
+                               double damage,
+                               double damageIntervalSeconds) {
+    }
+
     /** Pengali damage jatuh (efek Feather Falling). */
-    public record FallSpec(double multiplier, List<String> unless) {
+    public record FallSpec(double multiplier, List<String> unless, boolean noStackFeatherFalling) {
     }
 
     /** Kemampuan terbang. */

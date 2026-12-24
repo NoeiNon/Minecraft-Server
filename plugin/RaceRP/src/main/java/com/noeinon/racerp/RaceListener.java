@@ -1,16 +1,21 @@
 package com.noeinon.racerp;
 
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.AreaEffectCloud;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
+import org.bukkit.entity.TNTPrimed;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.inventory.ItemStack;
 
 public final class RaceListener implements Listener {
 
@@ -28,25 +33,40 @@ public final class RaceListener implements Listener {
         this.combat = combat;
     }
 
-    /** Mencatat hit dan combat, lalu langsung menghitung ulang efek (tanpa menunggu tick berikutnya). */
+    /**
+     * Mencatat hit dan combat khusus PvP (sesama player).
+     * Serangan terhadap mob atau dari mob tidak memicu status combat maupun efek ras PvP.
+     */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onHit(EntityDamageByEntityEvent e) {
-        Entity damager = e.getDamager();
-        if (damager instanceof Projectile proj && proj.getShooter() instanceof Entity shooter) {
-            damager = shooter;
+        Entity damager = resolveDamager(e.getDamager());
+        if (!(e.getEntity() instanceof Player victim) || !(damager instanceof Player attacker)) {
+            return;
         }
-
-        if (e.getEntity() instanceof Player victim) {
-            combat.markHit(victim.getUniqueId());
-            refreshNextTick(victim);
+        if (attacker.equals(victim)) {
+            return;
         }
-        if (damager instanceof Player attacker && !attacker.equals(e.getEntity())) {
-            combat.markCombat(attacker.getUniqueId());
-            refreshNextTick(attacker);
-        }
+        combat.markHit(victim.getUniqueId());
+        combat.markCombat(attacker.getUniqueId());
+        engine.onPvpHitReceived(victim);
+        refreshNextTick(victim);
+        refreshNextTick(attacker);
     }
 
-    /** Efek "Feather Falling" ras tertentu (mis. Avian). */
+    private static Entity resolveDamager(Entity raw) {
+        if (raw instanceof Projectile proj && proj.getShooter() instanceof Entity shooter) {
+            return shooter;
+        }
+        if (raw instanceof TNTPrimed tnt && tnt.getSource() != null) {
+            return tnt.getSource();
+        }
+        if (raw instanceof AreaEffectCloud cloud && cloud.getSource() instanceof Entity shooter) {
+            return shooter;
+        }
+        return raw;
+    }
+
+    /** Efek "Feather Falling" ras tertentu (mis. Feline, Avian). Tidak stack dengan sepatu Feather Falling bila diaktifkan. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onFall(EntityDamageEvent e) {
         if (e.getCause() != EntityDamageEvent.DamageCause.FALL || !(e.getEntity() instanceof Player p)) {
@@ -59,7 +79,24 @@ public final class RaceListener implements Listener {
         if (cond.anyMatch(race.fall().unless(), p)) {
             return;
         }
-        e.setDamage(e.getDamage() * race.fall().multiplier());
+        double raceMult = Math.max(0.0, Math.min(1.0, race.fall().multiplier()));
+        if (race.fall().noStackFeatherFalling()) {
+            ItemStack boots = p.getInventory().getBoots();
+            int ffLevel = boots == null ? 0 : boots.getEnchantmentLevel(Enchantment.FEATHER_FALLING);
+            if (ffLevel > 0) {
+                // Feather Falling vanilla: 3 EPF/level * 4% = 12% pengurangan per level (maks 80%).
+                double bootsReduction = Math.min(0.80, ffLevel * 0.12);
+                double raceReduction = 1.0 - raceMult;
+                if (bootsReduction >= raceReduction) {
+                    return; // Sepatu sudah sama/lebih kuat -> tidak stack
+                }
+                // Kompensasi supaya total akhir tetap = raceReduction (bukan hasil perkalian/stack).
+                double compensated = (1.0 - raceReduction) / (1.0 - bootsReduction);
+                e.setDamage(e.getDamage() * compensated);
+                return;
+            }
+        }
+        e.setDamage(e.getDamage() * raceMult);
     }
 
     /** Shift + F untuk memakai kemampuan aktif ras. */
@@ -78,6 +115,11 @@ public final class RaceListener implements Listener {
         }
         e.setCancelled(true);
         engine.activateAbility(p);
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent e) {
+        refreshNextTick(e.getPlayer());
     }
 
     @EventHandler

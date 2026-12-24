@@ -1,8 +1,9 @@
 package com.noeinon.racerp;
 
-import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.Waterlogged;
 import org.bukkit.entity.Player;
 
 import java.util.List;
@@ -84,13 +85,13 @@ public final class Conditions {
 
     private boolean eval(String token, Player p) {
         return switch (token) {
-            case "in_water" -> p.isInWater();
-            case "underwater" -> p.getEyeLocation().getBlock().getType() == Material.WATER;
+            case "in_water" -> isInWater(p);
+            case "underwater" -> isUnderwater(p);
             case "wet" -> isWet(p);
             case "on_land" -> !isWet(p);
-            case "in_rain" -> inRain(p);
+            case "in_rain" -> isInRain(p);
             case "on_ground" -> p.isOnGround();
-            case "airborne" -> !p.isOnGround() && !p.isInWater();
+            case "airborne" -> !p.isOnGround() && !isInWater(p);
             case "flying" -> p.isFlying() || p.isGliding();
             case "gliding" -> p.isGliding();
             case "sneaking" -> p.isSneaking();
@@ -98,10 +99,8 @@ public final class Conditions {
             case "in_combat" -> combat.inCombat(p.getUniqueId());
             case "recently_hit" -> combat.recentlyHit(p.getUniqueId());
             case "day" -> isDay(p.getWorld());
-            case "night" -> !isDay(p.getWorld());
-            case "sunlight" -> isDay(p.getWorld())
-                    && !p.getWorld().hasStorm()
-                    && p.getEyeLocation().getBlock().getLightFromSky() >= 15;
+            case "night" -> isNight(p);
+            case "sunlight" -> isSunlight(p);
             case "overworld" -> p.getWorld().getEnvironment() == World.Environment.NORMAL;
             case "nether" -> p.getWorld().getEnvironment() == World.Environment.NETHER;
             case "end" -> p.getWorld().getEnvironment() == World.Environment.THE_END;
@@ -112,17 +111,47 @@ public final class Conditions {
         };
     }
 
-    private boolean isWet(Player p) {
-        return p.isInWater() || (rainCountsAsWater && inRain(p));
+    public boolean isInWater(Player p) {
+        return p.isInWater()
+                || isWaterAt(p.getLocation().getBlock())
+                || isWaterAt(p.getEyeLocation().getBlock());
     }
 
-    private static boolean inRain(Player p) {
+    public boolean isUnderwater(Player p) {
+        return isWaterAt(p.getEyeLocation().getBlock());
+    }
+
+    public boolean isInRain(Player p) {
+        return p.isInRain();
+    }
+
+    public boolean isNight(Player p) {
+        return p.getWorld().getEnvironment() == World.Environment.NORMAL && !isDay(p.getWorld());
+    }
+
+    public boolean isSunlight(Player p) {
         World w = p.getWorld();
-        if (!w.hasStorm()) {
-            return false;
+        return w.getEnvironment() == World.Environment.NORMAL
+                && isDay(w)
+                && !w.hasStorm()
+                && p.getEyeLocation().getBlock().getLightFromSky() >= 15;
+    }
+
+    private boolean isWet(Player p) {
+        return isInWater(p) || (rainCountsAsWater && isInRain(p));
+    }
+
+    public static boolean isWaterAt(Block b) {
+        Material m = b.getType();
+        if (m == Material.WATER
+                || m == Material.BUBBLE_COLUMN
+                || m == Material.KELP
+                || m == Material.KELP_PLANT
+                || m == Material.SEAGRASS
+                || m == Material.TALL_SEAGRASS) {
+            return true;
         }
-        Location l = p.getLocation();
-        return w.getHighestBlockYAt(l) <= l.getBlockY();
+        return b.getBlockData() instanceof Waterlogged wl && wl.isWaterlogged();
     }
 
     private static boolean isDay(World w) {

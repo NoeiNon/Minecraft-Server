@@ -1,14 +1,17 @@
 package com.noeinon.racerp;
 
 import com.noeinon.racerp.Race.AbilitySpec;
+import com.noeinon.racerp.Race.CombatBuffSpec;
 import com.noeinon.racerp.Race.DrainSpec;
 import com.noeinon.racerp.Race.EffectSpec;
 import com.noeinon.racerp.Race.FallSpec;
 import com.noeinon.racerp.Race.FlightSpec;
+import com.noeinon.racerp.Race.MoistureSpec;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Player;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffectType;
@@ -121,6 +124,8 @@ public final class RaceManager {
                 parseEffects(s.getMapList("effects"), id),
                 parseDrains(s.getMapList("drains"), id),
                 parseAbility(s.getConfigurationSection("ability"), id),
+                parseCombatBuff(s.getConfigurationSection("combat-buff"), id),
+                parseMoisture(s.getConfigurationSection("moisture")),
                 parseFall(s.getConfigurationSection("fall-damage"), id),
                 parseFlight(s.getConfigurationSection("flight"), id));
     }
@@ -154,16 +159,33 @@ public final class RaceManager {
         for (Map<?, ?> m : raw) {
             Object idObj = m.get("id");
             String id = idObj == null ? "drain" + index : String.valueOf(idObj);
+            Object typeObj = m.get("damage-type");
+            DamageType damageType = parseDamageType(typeObj == null ? "starve" : String.valueOf(typeObj), raceId);
             out.add(new DrainSpec(
                     id,
                     checked(strings(m.get("when")), raceId),
                     checked(strings(m.get("unless")), raceId),
                     num(m.get("damage"), 1.0),
                     num(m.get("interval-seconds"), 2.0),
+                    damageType,
                     bool(m.get("visual-fire"), false)));
             index++;
         }
         return List.copyOf(out);
+    }
+
+    private DamageType parseDamageType(String raw, String raceId) {
+        String name = raw.toLowerCase(Locale.ROOT);
+        try {
+            DamageType dt = Registry.DAMAGE_TYPE.get(NamespacedKey.minecraft(name));
+            if (dt != null) {
+                return dt;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // fallback ke starve di bawah
+        }
+        plugin.getLogger().warning("[" + raceId + "] damage-type tidak dikenal: '" + name + "', memakai 'starve'.");
+        return DamageType.STARVE;
     }
 
     private AbilitySpec parseAbility(ConfigurationSection s, String raceId) {
@@ -178,11 +200,41 @@ public final class RaceManager {
                 s.getBoolean("cancel-on-combat", true));
     }
 
+    private CombatBuffSpec parseCombatBuff(ConfigurationSection s, String raceId) {
+        if (s == null) {
+            return null;
+        }
+        return new CombatBuffSpec(
+                s.getString("name", "Combat Buff"),
+                parseEffects(s.getMapList("effects"), raceId),
+                Math.max(1, s.getInt("duration-seconds", 60)),
+                Math.max(0, s.getInt("cooldown-seconds", 300)),
+                s.getBoolean("stop-on-combat-end", true));
+    }
+
+    private MoistureSpec parseMoisture(ConfigurationSection s) {
+        if (s == null) {
+            return null;
+        }
+        return new MoistureSpec(
+                Math.max(1.0, s.getDouble("duration-seconds", 1800.0)),
+                Math.max(0.0, s.getDouble("night-bonus-seconds", 300.0)),
+                Math.max(1.0, s.getDouble("sunlight-drain-multiplier", 3.0)),
+                Math.max(0.5, s.getDouble("rehydrate-seconds", 5.0)),
+                s.getBoolean("rain-rehydrates", true),
+                Math.max(1, s.getInt("hit-threshold", 5)),
+                Math.max(0.5, s.getDouble("damage", 1.0)),
+                Math.max(0.5, s.getDouble("damage-interval-seconds", 1.5)));
+    }
+
     private FallSpec parseFall(ConfigurationSection s, String raceId) {
         if (s == null) {
             return null;
         }
-        return new FallSpec(s.getDouble("multiplier", 1.0), checked(s.getStringList("unless"), raceId));
+        return new FallSpec(
+                s.getDouble("multiplier", 1.0),
+                checked(s.getStringList("unless"), raceId),
+                s.getBoolean("no-stack-feather-falling", true));
     }
 
     private FlightSpec parseFlight(ConfigurationSection s, String raceId) {

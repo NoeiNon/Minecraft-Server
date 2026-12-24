@@ -3,14 +3,19 @@
 # Seberapa sering plugin mengecek kondisi tiap pemain (20 tick = 1 detik).
 tick-interval-ticks: 10
 
-# "Combat" = baru saja memukul atau dipukul makhluk lain, selama detik ini.
-combat-seconds: 10
+# Durasi setiap efek ras yang di-loop (dalam detik). 2 detik = 40 tick.
+effect-duration-seconds: 2
 
-# "recently_hit" = baru saja DIPUKUL (terkena hit), selama detik ini.
-# Dipakai untuk efek yang "hilang saat terkena hit".
-hit-suppress-seconds: 10
+# "Combat" = baru saja memukul atau dipukul PLAYER lain (PvP), selama detik ini.
+# Mob tidak memicu status combat.
+combat-seconds: 30
 
-# true = berdiri di bawah hujan dianggap "basah" (kondisi wet / on_land berubah).
+# "recently_hit" = baru saja DIPUKUL oleh PLAYER lain (PvP), selama detik ini.
+hit-suppress-seconds: 30
+
+# true = berdiri di bawah hujan dianggap "basah" secara global (untuk kondisi wet / on_land).
+# Biarkan false karena Aquatic tidak boleh menganggap hujan sebagai air.
+# Hujan untuk Amphibie diatur terpisah lewat moisture.rain-rehydrates di races.yml.
 rain-counts-as-water: false
 
 # Tampilkan partikel potion dari efek ras?
@@ -23,6 +28,6 @@ allow-self-choose: true
 # Boleh ganti ras sendiri setelah sudah punya ras?
 allow-rechoose: false
 
-# Kemampuan aktif ras (misal Rush Feline) dipicu dengan Shift + F (tukar tangan).
+# Kemampuan aktif ras manual dipicu dengan Shift + F (tukar tangan).
 # Bisa juga lewat /race ability.
 ability-key-sneak-swap: true

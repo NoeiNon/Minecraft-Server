@@ -18,11 +18,13 @@ public final class RaceCommand implements TabExecutor {
     private final RaceRP plugin;
     private final RaceManager races;
     private final RaceEngine engine;
+    private final CombatTracker combat;
 
-    public RaceCommand(RaceRP plugin, RaceManager races, RaceEngine engine) {
+    public RaceCommand(RaceRP plugin, RaceManager races, RaceEngine engine, CombatTracker combat) {
         this.plugin = plugin;
         this.races = races;
         this.engine = engine;
+        this.combat = combat;
     }
 
     @Override
@@ -108,6 +110,18 @@ public final class RaceCommand implements TabExecutor {
         String status = engine.abilityStatus(target);
         if (status != null) {
             plugin.send(s, "<white>Kemampuan " + RaceRP.esc(r.ability().name()) + ": <green>" + status);
+        }
+        String cbStatus = engine.combatBuffStatus(target);
+        if (cbStatus != null) {
+            plugin.send(s, "<white>" + RaceRP.esc(r.combatBuff().name()) + ": <green>" + cbStatus);
+        }
+        String mStatus = engine.moistureStatus(target);
+        if (mStatus != null) {
+            plugin.send(s, "<white>Kelembapan: <aqua>" + mStatus);
+        }
+        long combatLeft = combat.remainingCombatSeconds(target.getUniqueId());
+        if (combatLeft > 0) {
+            plugin.send(s, "<white>Status combat PvP: <red>" + combatLeft + " detik lagi");
         }
     }
 
