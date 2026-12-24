@@ -13,6 +13,5 @@ whitelist.json
 banned-*.json
 usercache.json
 .gradle/
-build/
 .idea/
 *.iml
