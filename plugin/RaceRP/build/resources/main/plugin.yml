@@ -1,0 +1,17 @@
+name: RaceRP
+version: '0.1.0'
+main: com.noeinon.racerp.RaceRP
+api-version: '1.21'
+description: Sistem ras fantasi untuk server roleplay (efek, debuff, kondisi, kemampuan aktif).
+commands:
+  race:
+    description: Perintah sistem ras
+    aliases: [ras]
+    usage: /<command> <list|info|choose|ability|set|clear|reload>
+permissions:
+  racerp.use:
+    description: Memakai perintah dasar ras
+    default: true
+  racerp.admin:
+    description: Mengatur ras pemain, ras khusus admin, dan reload config
+    default: op

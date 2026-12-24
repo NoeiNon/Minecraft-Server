@@ -1,0 +1,28 @@
+# ===== Pengaturan umum RaceRP =====
+
+# Seberapa sering plugin mengecek kondisi tiap pemain (20 tick = 1 detik).
+tick-interval-ticks: 10
+
+# "Combat" = baru saja memukul atau dipukul makhluk lain, selama detik ini.
+combat-seconds: 10
+
+# "recently_hit" = baru saja DIPUKUL (terkena hit), selama detik ini.
+# Dipakai untuk efek yang "hilang saat terkena hit".
+hit-suppress-seconds: 10
+
+# true = berdiri di bawah hujan dianggap "basah" (kondisi wet / on_land berubah).
+rain-counts-as-water: false
+
+# Tampilkan partikel potion dari efek ras?
+show-effect-particles: false
+
+# Pemain boleh memilih ras sendiri lewat /race choose (untuk tes).
+# Matikan (false) setelah menu pembuatan karakter jadi.
+allow-self-choose: true
+
+# Boleh ganti ras sendiri setelah sudah punya ras?
+allow-rechoose: false
+
+# Kemampuan aktif ras (misal Rush Feline) dipicu dengan Shift + F (tukar tangan).
+# Bisa juga lewat /race ability.
+ability-key-sneak-swap: true
