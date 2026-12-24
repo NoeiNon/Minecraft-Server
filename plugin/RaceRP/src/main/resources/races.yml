@@ -55,6 +55,42 @@ races:
         interval-seconds: 2
         visual-fire: true             # tampilan terbakar; bukan api asli, jadi Fire Resistance tidak menolong
 
+  siren:
+    display: "Siren"
+    category: seafolk
+    description: "Aquatic (Siren). Penghuni laut sejati, tidak boleh keluar dari air."
+    effects:
+      - type: conduit_power             # tetap aktif walau hit/dihit player maupun mob
+      - type: dolphins_grace
+        unless: [in_pvp_combat]         # hilang 30 detik hanya saat hit/dihit player
+      - type: slowness
+        amplifier: 2                    # 2 = Slowness III
+        when: ["!in_water"]             # lambat saat di luar air
+    drains:
+      - id: dehydration
+        when: ["!underwater"]           # kepala keluar air; hujan tidak dihitung
+        damage: 1.0                     # setengah hati
+        interval-seconds: 2
+        visual-fire: false
+
+  merrow:
+    display: "Merrow"
+    category: seafolk
+    description: "Aquatic (Merrow). Penghuni laut sejati, tidak boleh keluar dari air."
+    effects:
+      - type: conduit_power
+      - type: dolphins_grace
+        unless: [in_pvp_combat]
+      - type: slowness
+        amplifier: 2
+        when: ["!in_water"]
+    drains:
+      - id: dehydration
+        when: ["!underwater"]
+        damage: 1.0
+        interval-seconds: 2
+        visual-fire: false
+
   amphibie:
     display: "Amphibie"
     category: seafolk
@@ -67,6 +103,20 @@ races:
     display: "Kelpie"
     category: seafolk
     description: "(belum diatur)"
+
+  silkies:
+    display: "Silkies"
+    category: seafolk
+    description: "Amphibie (Silkies). Mampu hidup di darat selama kelembapannya terjaga."
+    effects:
+      - type: conduit_power             # efek pasif tetap (tidak hilang saat combat/hit)
+
+  orkney:
+    display: "Orkney"
+    category: seafolk
+    description: "Amphibie (Orkney). Mampu hidup di darat selama kelembapannya terjaga."
+    effects:
+      - type: conduit_power             # efek pasif tetap
 
   # ---------------- BEASTFOLK ----------------
   feline:
@@ -82,6 +132,29 @@ races:
       effects:
         - type: speed
           amplifier: 1
+  
+  lynx:
+    display: "Lynx"
+    category: beastfolk
+    description: "Feline (Lynx). Cepat dan ringan saat mendarat, tapi melambat di pertarungan."
+    effects:
+      - type: speed
+        amplifier: 0                  # 0 = Speed I (ganti 1 kalau mau Speed II)
+        unless: [in_pvp_combat]       # hilang 30 detik saat hit / dihit player; mob tidak ngaruh
+
+  phantera:
+    display: "Phantera"
+    category: beastfolk
+    description: "Feline (Phantera). Petarung jarak dekat dengan ledakan kekuatan singkat."
+    effects:
+      - type: speed
+        amplifier: 0
+        unless: [in_pvp_combat]
+      - type: strength
+        amplifier: 0                   # 0 = Strength I
+        when: [combat_strength_active] # aktif saat masuk PvP: durasi 1 menit, cooldown 5 menit
+        # Kalau mau Strength ikut berhenti lebih awal saat status combat 30 detik selesai,
+        # ganti jadi: when: [in_pvp_combat, combat_strength_active]
 
   canine:
     display: "Canine"

@@ -38,10 +38,17 @@ public final class RaceListener implements Listener {
 
         if (e.getEntity() instanceof Player victim) {
             combat.markHit(victim.getUniqueId());
+            if (damager instanceof Player) {
+                combat.markPvpCombat(victim.getUniqueId());
+            }
             refreshNextTick(victim);
         }
         if (damager instanceof Player attacker && !attacker.equals(e.getEntity())) {
-            combat.markCombat(attacker.getUniqueId());
+            if (e.getEntity() instanceof Player) {
+                combat.markPvpCombat(attacker.getUniqueId());
+            } else {
+                combat.markCombat(attacker.getUniqueId());
+            }
             refreshNextTick(attacker);
         }
     }

@@ -4,7 +4,7 @@
 tick-interval-ticks: 10
 
 # "Combat" = baru saja memukul atau dipukul makhluk lain, selama detik ini.
-combat-seconds: 10
+combat-seconds: 30
 
 # "recently_hit" = baru saja DIPUKUL (terkena hit), selama detik ini.
 # Dipakai untuk efek yang "hilang saat terkena hit".
