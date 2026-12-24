@@ -1,0 +1,227 @@
+package com.noeinon.racerp;
+
+import com.noeinon.racerp.Race.AbilitySpec;
+import com.noeinon.racerp.Race.DrainSpec;
+import com.noeinon.racerp.Race.EffectSpec;
+import com.noeinon.racerp.Race.FallSpec;
+import com.noeinon.racerp.Race.FlightSpec;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.PotionEffectType;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** Membaca races.yml dan menyimpan ras tiap pemain (di data permanen pemain). */
+public final class RaceManager {
+
+    private final RaceRP plugin;
+    private final Conditions conditions;
+    private final NamespacedKey raceKey;
+    private final Map<String, Race> races = new LinkedHashMap<>();
+    private final Map<String, String> categories = new LinkedHashMap<>();
+
+    public RaceManager(RaceRP plugin, Conditions conditions) {
+        this.plugin = plugin;
+        this.conditions = conditions;
+        this.raceKey = new NamespacedKey(plugin, "race");
+    }
+
+    // ------------------------------------------------------------------ pemain
+
+    /** Ras pemain, atau null jika belum punya (atau id-nya sudah tidak ada di config). */
+    public Race getRace(Player p) {
+        String id = p.getPersistentDataContainer().get(raceKey, PersistentDataType.STRING);
+        return id == null ? null : races.get(id);
+    }
+
+    public void setRace(Player p, Race race) {
+        p.getPersistentDataContainer().set(raceKey, PersistentDataType.STRING, race.id());
+    }
+
+    public void clearRace(Player p) {
+        p.getPersistentDataContainer().remove(raceKey);
+    }
+
+    // ------------------------------------------------------------------ daftar
+
+    public Race find(String id) {
+        return id == null ? null : races.get(id.toLowerCase(Locale.ROOT));
+    }
+
+    public Collection<Race> all() {
+        return races.values();
+    }
+
+    public Map<String, String> categories() {
+        return categories;
+    }
+
+    public String categoryName(String id) {
+        return categories.getOrDefault(id, id);
+    }
+
+    // ------------------------------------------------------------------ memuat
+
+    public void load() {
+        File file = new File(plugin.getDataFolder(), "races.yml");
+        if (!file.exists()) {
+            plugin.saveResource("races.yml", false);
+        }
+        YamlConfiguration yml = YamlConfiguration.loadConfiguration(file);
+
+        categories.clear();
+        races.clear();
+
+        ConfigurationSection cs = yml.getConfigurationSection("categories");
+        if (cs != null) {
+            for (String k : cs.getKeys(false)) {
+                categories.put(k.toLowerCase(Locale.ROOT), cs.getString(k, k));
+            }
+        }
+
+        ConfigurationSection rs = yml.getConfigurationSection("races");
+        if (rs == null) {
+            plugin.getLogger().warning("races.yml tidak punya bagian 'races'.");
+            return;
+        }
+        for (String rawId : rs.getKeys(false)) {
+            ConfigurationSection s = rs.getConfigurationSection(rawId);
+            if (s == null) {
+                continue;
+            }
+            String id = rawId.toLowerCase(Locale.ROOT);
+            try {
+                races.put(id, parseRace(id, s));
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("Ras '" + id + "' dilewati karena error: " + ex.getMessage());
+            }
+        }
+        plugin.getLogger().info("Memuat " + races.size() + " ras.");
+    }
+
+    private Race parseRace(String id, ConfigurationSection s) {
+        return new Race(
+                id,
+                s.getString("display", id),
+                s.getString("category", "other").toLowerCase(Locale.ROOT),
+                s.getString("description", ""),
+                s.getString("reserved-for", ""),
+                s.getBoolean("admin-only", false),
+                checked(s.getStringList("unless"), id),
+                parseEffects(s.getMapList("effects"), id),
+                parseDrains(s.getMapList("drains"), id),
+                parseAbility(s.getConfigurationSection("ability"), id),
+                parseFall(s.getConfigurationSection("fall-damage"), id),
+                parseFlight(s.getConfigurationSection("flight"), id));
+    }
+
+    private List<EffectSpec> parseEffects(List<Map<?, ?>> raw, String raceId) {
+        List<EffectSpec> out = new ArrayList<>();
+        for (Map<?, ?> m : raw) {
+            String name = String.valueOf(m.get("type")).toLowerCase(Locale.ROOT);
+            PotionEffectType type = null;
+            try {
+                type = Registry.EFFECT.get(NamespacedKey.minecraft(name));
+            } catch (IllegalArgumentException ignored) {
+                // nama tidak valid, ditangani di bawah
+            }
+            if (type == null) {
+                plugin.getLogger().warning("[" + raceId + "] efek tidak dikenal: '" + name + "'");
+                continue;
+            }
+            out.add(new EffectSpec(
+                    type,
+                    (int) num(m.get("amplifier"), 0),
+                    checked(strings(m.get("when")), raceId),
+                    checked(strings(m.get("unless")), raceId)));
+        }
+        return List.copyOf(out);
+    }
+
+    private List<DrainSpec> parseDrains(List<Map<?, ?>> raw, String raceId) {
+        List<DrainSpec> out = new ArrayList<>();
+        int index = 0;
+        for (Map<?, ?> m : raw) {
+            Object idObj = m.get("id");
+            String id = idObj == null ? "drain" + index : String.valueOf(idObj);
+            out.add(new DrainSpec(
+                    id,
+                    checked(strings(m.get("when")), raceId),
+                    checked(strings(m.get("unless")), raceId),
+                    num(m.get("damage"), 1.0),
+                    num(m.get("interval-seconds"), 2.0),
+                    bool(m.get("visual-fire"), false)));
+            index++;
+        }
+        return List.copyOf(out);
+    }
+
+    private AbilitySpec parseAbility(ConfigurationSection s, String raceId) {
+        if (s == null) {
+            return null;
+        }
+        return new AbilitySpec(
+                s.getString("name", "Ability"),
+                parseEffects(s.getMapList("effects"), raceId),
+                s.getInt("duration-seconds", 30),
+                s.getInt("cooldown-seconds", 15),
+                s.getBoolean("cancel-on-combat", true));
+    }
+
+    private FallSpec parseFall(ConfigurationSection s, String raceId) {
+        if (s == null) {
+            return null;
+        }
+        return new FallSpec(s.getDouble("multiplier", 1.0), checked(s.getStringList("unless"), raceId));
+    }
+
+    private FlightSpec parseFlight(ConfigurationSection s, String raceId) {
+        if (s == null) {
+            return null;
+        }
+        return new FlightSpec(s.getBoolean("enabled", true), checked(s.getStringList("unless"), raceId));
+    }
+
+    // ------------------------------------------------------------------ util
+
+    /** Memperingatkan di log jika ada kondisi yang salah ketik. */
+    private List<String> checked(List<String> list, String raceId) {
+        for (String entry : list) {
+            String bad = conditions.unknownToken(entry);
+            if (bad != null) {
+                plugin.getLogger().warning("[" + raceId + "] kondisi tidak dikenal: '" + bad + "' (di '" + entry + "')");
+            }
+        }
+        return List.copyOf(list);
+    }
+
+    private static List<String> strings(Object o) {
+        List<String> out = new ArrayList<>();
+        if (o instanceof List<?> l) {
+            for (Object x : l) {
+                out.add(String.valueOf(x));
+            }
+        } else if (o instanceof String s) {
+            out.add(s);
+        }
+        return out;
+    }
+
+    private static double num(Object o, double def) {
+        return o instanceof Number n ? n.doubleValue() : def;
+    }
+
+    private static boolean bool(Object o, boolean def) {
+        return o instanceof Boolean b ? b : def;
+    }
+}

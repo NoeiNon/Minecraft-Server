@@ -1,0 +1,195 @@
+# ===== Daftar ras =====
+#
+# Tiap ras bisa punya:
+#   display        : nama tampilan
+#   category       : kelompok (lihat "categories" di bawah)
+#   description    : teks yang dilihat pemain di /race info
+#   admin-only     : true = tidak bisa dipilih pemain, hanya lewat /race set
+#   reserved-for   : catatan siapa pemilik ras (hanya label, tidak dipaksakan)
+#   unless         : kondisi yang MEMATIKAN SEMUA efek pasif ras ini
+#   effects        : daftar efek pasif (potion effect)
+#   drains         : debuff berupa damage berkala (mis. kering di darat)
+#   ability        : kemampuan aktif dengan durasi dan cooldown
+#   fall-damage    : pengali damage jatuh (efek "Feather Falling")
+#   flight         : kemampuan terbang
+#
+# Efek (effects / ability.effects):
+#   - type: nama potion vanilla (speed, strength, resistance, weakness, slowness,
+#           jump_boost, slow_falling, dolphins_grace, conduit_power, dll)
+#     amplifier: 0 = level I, 1 = level II, dst (bawaan 0)
+#     when:   [daftar kondisi]  -> efek aktif HANYA jika SEMUA kondisi benar
+#     unless: [daftar kondisi]  -> efek mati jika SALAH SATU kondisi benar
+#
+# Kondisi yang tersedia:
+#   in_water, underwater, wet, on_land, in_rain, on_ground, airborne, flying,
+#   gliding, sneaking, sprinting, in_combat, recently_hit, day, night, sunlight,
+#   overworld, nether, end, low_health, hungry, on_fire
+#   Awali dengan ! untuk kebalikan (!on_ground).
+#   Gabungkan dengan + untuk "dan": "recently_hit+on_land" = baru dipukul DAN di darat.
+#
+# Setelah mengubah file ini: /race reload
+
+categories:
+  seafolk: "Seafolk"
+  beastfolk: "Beastfolk"
+  nymph: "Nymph"
+  human: "Human"
+  heavenly_virtue: "7 Heavenly Virtue"
+  deadly_sin: "7 Deadly Sins"
+
+races:
+
+  # ---------------- SEAFOLK ----------------
+  aquatic:
+    display: "Aquatic"
+    category: seafolk
+    description: "Penghuni laut sejati. Tidak boleh keluar dari air."
+    effects:
+      - type: dolphins_grace
+        unless: [recently_hit]        # terkena hit -> Dolphin's Grace hilang
+      - type: conduit_power           # tetap walau terkena hit
+    drains:
+      - id: dehydration
+        when: [on_land]               # di darat -> hati berkurang + sunburn
+        damage: 1.0                   # 1.0 = setengah hati
+        interval-seconds: 2
+        visual-fire: true             # tampilan terbakar; bukan api asli, jadi Fire Resistance tidak menolong
+
+  amphibie:
+    display: "Amphibie"
+    category: seafolk
+    description: "Bisa hidup di air maupun darat."
+    effects:
+      - type: conduit_power
+        unless: ["recently_hit+on_land"]   # dipukul saat di darat -> Conduit Power hilang
+
+  kelpie:
+    display: "Kelpie"
+    category: seafolk
+    description: "(belum diatur)"
+
+  # ---------------- BEASTFOLK ----------------
+  feline:
+    display: "Feline"
+    category: beastfolk
+    description: "Kucing dan singa. Punya Rush (Speed) yang diaktifkan manual."
+    unless: [in_combat]               # dalam combat semua efek hilang
+    ability:
+      name: "Rush"
+      duration-seconds: 30
+      cooldown-seconds: 15            # dihitung setelah Rush berakhir
+      cancel-on-combat: true          # kena hit / masuk combat -> Rush langsung berhenti
+      effects:
+        - type: speed
+          amplifier: 1
+
+  canine:
+    display: "Canine"
+    category: beastfolk
+    description: "Anjing dan rubah. Cepat dan kuat."
+    effects:
+      - type: speed
+        unless: [recently_hit]        # terkena hit -> Speed hilang
+      - type: strength                # Strength tetap
+
+  bovidae:
+    display: "Bovidae"
+    category: beastfolk
+    description: "Domba dan kambing. Lincah melompat, tapi lemah dalam serangan."
+    effects:
+      - type: jump_boost
+        amplifier: 1
+        unless: [in_combat]           # dalam combat -> Jump Boost hilang
+      - type: resistance
+        amplifier: 0
+      - type: weakness
+        amplifier: 0
+
+  avian:
+    display: "Avian"
+    category: beastfolk
+    description: "Berbahaya di langit, lamban di tanah. Sayapnya rusak jika dipukul."
+    effects:
+      - type: slowness
+        amplifier: 0
+        when: [on_ground]             # Slowness hanya di tanah
+    fall-damage:
+      multiplier: 0.25                # kira-kira setara Feather Falling tinggi
+      unless: [recently_hit]          # terkena hit -> Feather Falling hilang
+    flight:
+      enabled: true                   # false = Avian tidak bisa terbang sama sekali
+      unless: [in_combat]             # dalam combat tidak bisa terbang
+
+  crocodilia:
+    display: "Reptile: Crocodilia"
+    category: beastfolk
+    description: "Reptil bersisik tebal."
+    effects:
+      - type: resistance
+        amplifier: 0
+
+  dragonian:
+    display: "Reptile: Dragonian"
+    category: beastfolk
+    description: "Reptil keturunan naga. Bisa melayang turun dengan pelan."
+    effects:
+      - type: resistance
+        amplifier: 0
+      - type: slow_falling
+        unless: [in_combat]           # dalam combat -> Slow Falling hilang
+
+  # ---------------- NYMPH ----------------
+  elf:
+    display: "Elf"
+    category: nymph
+    description: "(belum diatur)"
+
+  dark_elf:
+    display: "Dark Elf"
+    category: nymph
+    description: "(belum diatur)"
+
+  fairy:
+    display: "Fairy"
+    category: nymph
+    description: "(belum diatur)"
+
+  # ---------------- HUMAN ----------------
+  human:
+    display: "Human"
+    category: human
+    description: "Manusia biasa."
+
+  # ---------------- ADMIN ONLY: 7 HEAVENLY VIRTUE ----------------
+  # Nama selain Charity adalah nama kanonik sementara. Ganti sesuka hati.
+  charity:
+    display: "Charity"
+    category: heavenly_virtue
+    admin-only: true
+    reserved-for: "Nonnie belanda"
+    description: "(belum diatur)"
+  chastity: {display: "Chastity", category: heavenly_virtue, admin-only: true, description: "(belum diatur)"}
+  temperance: {display: "Temperance", category: heavenly_virtue, admin-only: true, description: "(belum diatur)"}
+  diligence: {display: "Diligence", category: heavenly_virtue, admin-only: true, description: "(belum diatur)"}
+  patience: {display: "Patience", category: heavenly_virtue, admin-only: true, description: "(belum diatur)"}
+  kindness: {display: "Kindness", category: heavenly_virtue, admin-only: true, description: "(belum diatur)"}
+  humility: {display: "Humility", category: heavenly_virtue, admin-only: true, description: "(belum diatur)"}
+
+  # ---------------- ADMIN ONLY: 7 DEADLY SINS ----------------
+  lust:
+    display: "Lust"
+    category: deadly_sin
+    admin-only: true
+    reserved-for: "Pim tSUKIhara"
+    description: "(belum diatur)"
+  sloth:
+    display: "Sloth"
+    category: deadly_sin
+    admin-only: true
+    reserved-for: "Grymz"
+    description: "(belum diatur)"
+  pride: {display: "Pride", category: deadly_sin, admin-only: true, description: "(belum diatur)"}
+  greed: {display: "Greed", category: deadly_sin, admin-only: true, description: "(belum diatur)"}
+  envy: {display: "Envy", category: deadly_sin, admin-only: true, description: "(belum diatur)"}
+  gluttony: {display: "Gluttony", category: deadly_sin, admin-only: true, description: "(belum diatur)"}
+  wrath: {display: "Wrath", category: deadly_sin, admin-only: true, description: "(belum diatur)"}
