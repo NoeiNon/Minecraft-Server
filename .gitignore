@@ -12,3 +12,4 @@ ops.json
 whitelist.json
 banned-*.json
 usercache.json
+idea/
