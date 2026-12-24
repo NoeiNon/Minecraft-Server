@@ -299,6 +299,8 @@ public final class RaceManager {
                 Math.max(0.5, s.getDouble("wounded-glide-seconds", 3.0)),
                 Math.max(0.005, s.getDouble("hover-sink-speed", 0.035)),
                 Math.max(0.0, s.getDouble("wet-dry-seconds", 15.0)),
+                Math.max(1.0, s.getDouble("max-stamina-seconds", 90.0)),
+                Math.max(0.0, s.getDouble("stamina-cooldown-seconds", 60.0)),
                 Math.max(0.0, s.getDouble("esp-radius", 0.0)));
     }
 

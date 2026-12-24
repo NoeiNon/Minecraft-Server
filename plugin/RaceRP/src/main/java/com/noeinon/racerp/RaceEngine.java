@@ -81,6 +81,10 @@ public final class RaceEngine {
         long avianTakeoffEndMs;
         long avianWoundedStartMs;
         long avianDryUntilMs;
+        double avianStaminaSeconds = -1.0;
+        long avianStaminaCooldownUntilMs;
+        long lastAvianStaminaTickMs;
+        long lastStaminaHudMs;
         long lastHeightHintMs;
     }
 
@@ -624,34 +628,76 @@ public final class RaceEngine {
             return null;
         }
         Runtime rt = runtime.get(p.getUniqueId());
+        AvianFlightSpec spec = race.avianFlight();
         long now = System.currentTimeMillis();
+        String staminaText;
+        if (rt == null) {
+            staminaText = "stamina " + formatSeconds(spec.maxStaminaSeconds());
+        } else if (rt.avianStaminaCooldownUntilMs > now) {
+            long left = (rt.avianStaminaCooldownUntilMs - now + 999) / 1000;
+            staminaText = "cooldown stamina " + formatSeconds(left);
+        } else {
+            double rem = rt.avianStaminaSeconds < 0.0 ? spec.maxStaminaSeconds() : rt.avianStaminaSeconds;
+            staminaText = "stamina " + formatSeconds(rem);
+        }
         if (rt == null || rt.avianState == AvianState.GROUNDED) {
             if (cond.isInWater(p) || cond.isInRain(p)) {
-                return "darat (basah - tidak bisa terbang)";
+                return "darat (basah - tidak bisa terbang | " + staminaText + ")";
             }
             if (rt != null && now < rt.avianDryUntilMs) {
                 long left = (rt.avianDryUntilMs - now + 999) / 1000;
-                return "darat (mengering " + left + " detik)";
+                return "darat (mengering " + left + " detik | " + staminaText + ")";
+            }
+            if (rt != null && rt.avianStaminaCooldownUntilMs > now) {
+                return "darat (" + staminaText + ")";
             }
             if (combat.inCombat(p.getUniqueId())) {
-                return "darat (terkunci combat " + combat.remainingCombatSeconds(p.getUniqueId()) + " detik)";
+                return "darat (terkunci combat " + combat.remainingCombatSeconds(p.getUniqueId()) + " detik | " + staminaText + ")";
             }
-            return "siap (Shift + lompat untuk terbang)";
+            return "siap (Shift + lompat | " + staminaText + ")";
         }
         return switch (rt.avianState) {
-            case TAKING_OFF -> "lepas landas";
-            case FLYING -> "terbang" + (race.avianFlight().espRadius() > 0 ? " + ESP aktif" : "");
-            case WOUNDED_LOSING_FLIGHT -> "terluka (speed -50%, kehilangan daya terbang)";
-            case WOUNDED_SLOW_FALL -> "terluka / basah (slow falling)";
-            case BROKEN_FALL -> "sayap patah (terjun bebas!)";
-            case GROUNDED -> "siap";
+            case TAKING_OFF -> "lepas landas (" + staminaText + ")";
+            case FLYING -> "terbang" + (spec.espRadius() > 0 ? " + ESP aktif" : "") + " (" + staminaText + ")";
+            case WOUNDED_LOSING_FLIGHT -> "terluka (speed -50%, kehilangan daya terbang | " + staminaText + ")";
+            case WOUNDED_SLOW_FALL -> "terluka / basah / lelah (slow falling | " + staminaText + ")";
+            case BROKEN_FALL -> "sayap patah (terjun bebas! | " + staminaText + ")";
+            case GROUNDED -> "siap (" + staminaText + ")";
         };
     }
 
     // ------------------------------------------------------------------ terbang gaya elytra (Avian: Eagle, Owl)
 
+    private void syncAvianStaminaRecovery(Player p, Runtime rt, AvianFlightSpec spec, long now) {
+        if (spec == null) {
+            return;
+        }
+        if (rt.avianStaminaSeconds < 0.0) {
+            rt.avianStaminaSeconds = spec.maxStaminaSeconds();
+        }
+        if (rt.avianStaminaCooldownUntilMs != 0L && now >= rt.avianStaminaCooldownUntilMs) {
+            rt.avianStaminaCooldownUntilMs = 0L;
+            rt.avianStaminaSeconds = spec.maxStaminaSeconds();
+            plugin.actionBar(p, "<green>Stamina terbang pulih penuh (" + formatSeconds(spec.maxStaminaSeconds()) + ")!");
+        }
+    }
+
+    private static String formatSeconds(double seconds) {
+        long total = Math.max(0L, (long) Math.ceil(seconds));
+        long mins = total / 60;
+        long secs = total % 60;
+        if (mins > 0) {
+            return mins + "m " + secs + "d";
+        }
+        return secs + "d";
+    }
+
     private void updateAvianWetState(Player p, Runtime rt, AvianFlightSpec spec, long now) {
-        if (spec == null || spec.wetDrySeconds() <= 0.0) {
+        if (spec == null) {
+            return;
+        }
+        syncAvianStaminaRecovery(p, rt, spec, now);
+        if (spec.wetDrySeconds() <= 0.0) {
             return;
         }
         boolean inWater = cond.isInWater(p);
@@ -667,6 +713,7 @@ public final class RaceEngine {
 
     private void dropAvianBecauseWet(Player p, Runtime rt) {
         rt.avianState = AvianState.WOUNDED_SLOW_FALL;
+        rt.lastAvianStaminaTickMs = 0L;
         clearTempJumpBoost(p);
         if (p.isGliding()) {
             p.setGliding(false);
@@ -675,7 +722,34 @@ public final class RaceEngine {
         plugin.actionBar(p, "<aqua>Sayapmu basah! Tidak bisa terbang sampai kering 15 detik.");
     }
 
-    /** Dipanggil saat pemain melompat. Jika Avian + sneaking + kering + tidak combat -> lepas landas. */
+    private boolean consumeAvianStamina(Player p, Runtime rt, AvianFlightSpec spec, long now) {
+        syncAvianStaminaRecovery(p, rt, spec, now);
+        double dt = rt.lastAvianStaminaTickMs == 0L ? 0.0
+                : Math.max(0.0, Math.min(1.0, (now - rt.lastAvianStaminaTickMs) / 1000.0));
+        rt.lastAvianStaminaTickMs = now;
+        rt.avianStaminaSeconds = Math.max(0.0, rt.avianStaminaSeconds - dt);
+
+        if (rt.avianStaminaSeconds <= 0.0) {
+            rt.avianStaminaCooldownUntilMs = now + (long) (spec.staminaCooldownSeconds() * 1000.0);
+            rt.avianState = AvianState.WOUNDED_SLOW_FALL;
+            rt.lastAvianStaminaTickMs = 0L;
+            clearTempJumpBoost(p);
+            if (p.isGliding()) {
+                p.setGliding(false);
+            }
+            esp.clearViewer(p.getUniqueId());
+            plugin.actionBar(p, "<red>Stamina terbang habis! Cooldown " + formatSeconds(spec.staminaCooldownSeconds()) + ".");
+            return false;
+        }
+        if (now - rt.lastStaminaHudMs >= 1000L && now - rt.lastHeightHintMs >= 2000L) {
+            rt.lastStaminaHudMs = now;
+            String color = rt.avianStaminaSeconds <= 15.0 ? "<red>" : "<aqua>";
+            plugin.actionBar(p, color + "Stamina terbang: " + formatSeconds(rt.avianStaminaSeconds));
+        }
+        return true;
+    }
+
+    /** Dipanggil saat pemain melompat. Jika Avian + sneaking + kering + punya stamina + tidak combat -> lepas landas. */
     public void onAvianJump(Player p) {
         Race race = races.getRace(p);
         if (race == null || race.avianFlight() == null) {
@@ -700,6 +774,17 @@ public final class RaceEngine {
         }
         AvianFlightSpec spec = race.avianFlight();
         long now = System.currentTimeMillis();
+        syncAvianStaminaRecovery(p, rt, spec, now);
+        if (rt.avianStaminaCooldownUntilMs > now) {
+            long left = (rt.avianStaminaCooldownUntilMs - now + 999) / 1000;
+            plugin.actionBar(p, "<red>Stamina terbang sedang cooldown! (" + formatSeconds(left) + " lagi)");
+            return;
+        }
+        if (rt.avianStaminaSeconds <= 0.0) {
+            rt.avianStaminaCooldownUntilMs = now + (long) (spec.staminaCooldownSeconds() * 1000.0);
+            plugin.actionBar(p, "<red>Stamina terbang habis! Cooldown " + formatSeconds(spec.staminaCooldownSeconds()) + ".");
+            return;
+        }
         if (spec.wetDrySeconds() > 0.0) {
             if (cond.isInWater(p) || cond.isInRain(p)) {
                 rt.avianDryUntilMs = now + (long) (spec.wetDrySeconds() * 1000.0);
@@ -772,6 +857,7 @@ public final class RaceEngine {
                             stopAvianFlight(p, rt, false);
                         } else {
                             rt.avianState = AvianState.FLYING;
+                            rt.lastAvianStaminaTickMs = now;
                             p.setGliding(true);
                             p.setFallDistance(0.0f);
                         }
@@ -788,6 +874,9 @@ public final class RaceEngine {
                     if (spec.wetDrySeconds() > 0.0 && cond.isInRain(p)) {
                         rt.avianDryUntilMs = now + (long) (spec.wetDrySeconds() * 1000.0);
                         dropAvianBecauseWet(p, rt);
+                        continue;
+                    }
+                    if (!consumeAvianStamina(p, rt, spec, now)) {
                         continue;
                     }
                     if (!p.isGliding()) {
@@ -815,9 +904,13 @@ public final class RaceEngine {
                         dropAvianBecauseWet(p, rt);
                         continue;
                     }
+                    if (!consumeAvianStamina(p, rt, spec, now)) {
+                        continue;
+                    }
                     double progress = (now - rt.avianWoundedStartMs) / (spec.woundedGlideSeconds() * 1000.0);
                     if (progress >= 1.0) {
                         rt.avianState = AvianState.WOUNDED_SLOW_FALL;
+                        rt.lastAvianStaminaTickMs = 0L;
                         p.setGliding(false);
                         esp.clearViewer(id);
                         plugin.actionBar(p, "<yellow>Daya terbang habis! Beralih ke Slow Falling.");
@@ -953,6 +1046,7 @@ public final class RaceEngine {
             }
             case WOUNDED_LOSING_FLIGHT, WOUNDED_SLOW_FALL -> {
                 rt.avianState = AvianState.BROKEN_FALL;
+                rt.lastAvianStaminaTickMs = 0L;
                 victim.setGliding(false);
                 esp.clearViewer(victim.getUniqueId());
                 PotionEffect sf = victim.getPotionEffect(PotionEffectType.SLOW_FALLING);
@@ -969,6 +1063,7 @@ public final class RaceEngine {
 
     private void stopAvianFlight(Player p, Runtime rt, boolean resetFall) {
         rt.avianState = AvianState.GROUNDED;
+        rt.lastAvianStaminaTickMs = 0L;
         activeAvians.remove(p.getUniqueId());
         esp.clearViewer(p.getUniqueId());
         clearTempJumpBoost(p);

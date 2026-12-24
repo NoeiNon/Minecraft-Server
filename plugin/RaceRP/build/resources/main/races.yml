@@ -238,14 +238,17 @@ races:
   eagle:
     display: "Avian: Eagle"
     category: beastfolk
-    description: "Terbang gaya elytra (Shift + lompat) maks 30 blok dari permukaan, Night Vision di malam/gelap, Slow Falling, ESP player saat terbang. Basah/hujan: tidak bisa terbang sampai kering 15 detik."
+    description: "Terbang gaya elytra (Shift + lompat, stamina 1m 30d, cooldown 1m setelah habis) maks 30 blok dari permukaan, Slowness di tanah, Night Vision di malam/gelap, Slow Falling, ESP player saat terbang. Basah/hujan: tidak bisa terbang sampai kering 15 detik."
     effects:
       - type: slow_falling
         amplifier: 0
       - type: night_vision
         when: [night_or_dark]         # malam hari atau ruangan gelap
       - type: slowness
-        amplifier: 4                  # Slowness V saat terkena air
+        amplifier: 0                  # Slowness I saat di tanah
+        when: [on_ground]
+      - type: slowness
+        amplifier: 4                  # Slowness V saat terkena air (prioritas lebih tinggi)
         when: [in_water]
     avian-flight:
       max-speed: 0.5                  # speed fly maksimal kondisi utuh
@@ -257,19 +260,24 @@ races:
       wounded-glide-seconds: 3.0      # perlahan kehilangan fly lalu ganti Slow Falling
       hover-sink-speed: 0.035         # turun sangat lambat saat diam di tempat (tanpa W/S)
       wet-dry-seconds: 15             # tunggu kering 15 detik setelah kena air/hujan
+      max-stamina-seconds: 90         # total stamina 1 menit 30 detik (tidak reset saat turun)
+      stamina-cooldown-seconds: 60    # cooldown 1 menit hanya setelah stamina habis total
       esp-radius: 30                  # ESP player-only radius 30 blok saat terbang
 
   owl:
     display: "Avian: Owl"
     category: beastfolk
-    description: "Terbang gaya elytra (Shift + lompat) maks 30 blok dari permukaan, Night Vision di malam/gelap, dan Slow Falling. Basah/hujan: tidak bisa terbang sampai kering 15 detik."
+    description: "Terbang gaya elytra (Shift + lompat, stamina 1m 30d, cooldown 1m setelah habis) maks 30 blok dari permukaan, Slowness di tanah, Night Vision di malam/gelap, dan Slow Falling. Basah/hujan: tidak bisa terbang sampai kering 15 detik."
     effects:
       - type: slow_falling
         amplifier: 0
       - type: night_vision
         when: [night_or_dark]         # malam hari atau ruangan gelap
       - type: slowness
-        amplifier: 4                  # Slowness V saat terkena air
+        amplifier: 0                  # Slowness I saat di tanah
+        when: [on_ground]
+      - type: slowness
+        amplifier: 4                  # Slowness V saat terkena air (prioritas lebih tinggi)
         when: [in_water]
     avian-flight:
       max-speed: 0.5
@@ -281,6 +289,8 @@ races:
       wounded-glide-seconds: 3.0
       hover-sink-speed: 0.035
       wet-dry-seconds: 15
+      max-stamina-seconds: 90
+      stamina-cooldown-seconds: 60
       esp-radius: 0                   # Owl tidak punya ESP
 
   # ---------------- BEASTFOLK LAIN (belum dirombak) ----------------

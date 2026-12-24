@@ -86,6 +86,8 @@ public record Race(
                                   double woundedGlideSeconds,
                                   double hoverSinkSpeed,
                                   double wetDrySeconds,
+                                  double maxStaminaSeconds,
+                                  double staminaCooldownSeconds,
                                   double espRadius) {
     }
 }
