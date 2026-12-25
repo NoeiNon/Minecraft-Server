@@ -1,0 +1,17 @@
+-proc:none
+-Xmaxerrs
+5000
+-d
+/tmp/out2
+src/main/java/com/noeinon/builderrp/BuilderListener.java
+src/main/java/com/noeinon/builderrp/Rotations.java
+src/main/java/com/noeinon/builderrp/BlueprintMenu.java
+src/main/java/com/noeinon/builderrp/Nbt.java
+src/main/java/com/noeinon/builderrp/HologramService.java
+src/main/java/com/noeinon/builderrp/SchematicLoader.java
+src/main/java/com/noeinon/builderrp/SiteManager.java
+src/main/java/com/noeinon/builderrp/Blueprint.java
+src/main/java/com/noeinon/builderrp/Catalog.java
+src/main/java/com/noeinon/builderrp/BuilderRP.java
+src/main/java/com/noeinon/builderrp/BlueprintItems.java
+src/main/java/com/noeinon/builderrp/BuilderCommand.java

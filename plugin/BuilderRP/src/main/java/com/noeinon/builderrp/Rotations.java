@@ -1,7 +1,7 @@
 package com.noeinon.builderrp;
 
-import org.bukkit.Axis;
 import org.bukkit.block.BlockFace;
+import org.bukkit.Axis;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.Directional;
 import org.bukkit.block.data.MultipleFacing;

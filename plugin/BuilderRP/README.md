@@ -6,7 +6,7 @@ File schematic tidak pernah dikirim ke pemain.
 
 ## Build
 ```
-.\gradlew build        # jar ada di build\libs\BuilderRP-0.1.0.jar
+.\gradlew build        # jar ada di build\libs\BuilderRP-0.1.1.jar
 ```
 Taruh jar di `plugins/` server, restart, lalu taruh file `.schem` di `plugins/BuilderRP/schematics/`.
 

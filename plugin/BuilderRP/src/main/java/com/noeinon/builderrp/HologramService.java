@@ -42,6 +42,7 @@ public final class HologramService {
         int z;
         int layerTotal;
         int layerDone;
+        boolean sawIncomplete;
         final Map<Long, Holo> holos = new HashMap<>();
     }
 
@@ -83,24 +84,10 @@ public final class HologramService {
             return;
         }
 
-        // Pindah layer otomatis jika layer sekarang sudah selesai.
-        if (plugin.getConfig().getBoolean("auto-layer", true)) {
-            boolean moved = false;
-            while (s.layer < bp.height() - 1) {
-                int[] c = count(s, bp, w, s.layer);
-                if (c[1] != c[0]) {
-                    break;
-                }
-                s.layer++;
-                moved = true;
-            }
-            if (moved) {
-                sites.save();
-                plugin.actionBar(owner, "<green>Layer selesai! Lanjut ke layer " + (s.layer + 1) + "/" + bp.height());
-            }
-        }
-
         View v = views.computeIfAbsent(s.id, k -> new View());
+        if (v.layer != s.layer) {
+            v.sawIncomplete = false;
+        }
         if (v.layer != s.layer || v.rot != s.rotation || v.x != s.x || v.y != s.y || v.z != s.z) {
             removeEntities(v);
             v.layer = s.layer;
@@ -111,7 +98,23 @@ public final class HologramService {
         }
         refresh(s, bp, w, owner, v);
 
-        if (s.layer >= bp.height() - 1 && v.layerTotal == v.layerDone) {
+        // Pindah layer otomatis HANYA saat layer ini berubah dari belum selesai menjadi selesai.
+        // (Layer yang sudah selesai lalu dipilih manual tidak akan dilompati lagi.)
+        if (v.layerTotal > 0 && v.layerDone < v.layerTotal) {
+            v.sawIncomplete = true;
+        } else if (v.sawIncomplete && v.layerTotal > 0 && plugin.getConfig().getBoolean("auto-layer", true)
+                && s.layer < bp.height() - 1) {
+            int next = s.layer + 1;
+            while (next < bp.height() - 1 && bp.layer(next, s.rotation).isEmpty()) {
+                next++;
+            }
+            s.layer = next;
+            sites.save();
+            plugin.actionBar(owner, "<green>Layer selesai! Lanjut ke layer " + (s.layer + 1) + "/" + bp.height());
+            return;
+        }
+
+        if (s.layer >= bp.height() - 1 && v.layerTotal > 0 && v.layerTotal == v.layerDone) {
             if (finished.add(s.id)) {
                 plugin.send(owner, "<green>Bangunan <gold>" + BuilderRP.esc(s.blueprintId) + "<green> selesai dibangun!");
             }
@@ -147,6 +150,10 @@ public final class HologramService {
             boolean wrong = !(b.getType().isAir() || b.isReplaceable());
             seen.add(key);
             Holo h = v.holos.get(key);
+            if (h != null && !h.entity.isValid()) {
+                v.holos.remove(key);   // entity hilang (chunk di-unload, dll): buat ulang
+                h = null;
+            }
             if (h == null) {
                 if (v.holos.size() >= max) {
                     continue;
@@ -155,10 +162,15 @@ public final class HologramService {
                 h.wrong = wrong;
                 h.entity = spawn(w, wx, wy, wz, want, wrong, owner);
                 v.holos.put(key, h);
-            } else if (h.wrong != wrong) {
-                h.wrong = wrong;
-                if (plugin.getConfig().getBoolean("glow", true)) {
-                    h.entity.setGlowColorOverride(wrong ? Color.RED : Color.WHITE);
+            } else {
+                if (!owner.canSee(h.entity)) {
+                    owner.showEntity(plugin, h.entity);   // visibilitas bisa hilang saat keluar/masuk jarak render
+                }
+                if (h.wrong != wrong) {
+                    h.wrong = wrong;
+                    if (plugin.getConfig().getBoolean("glow", true)) {
+                        h.entity.setGlowColorOverride(wrong ? Color.RED : Color.WHITE);
+                    }
                 }
             }
         }
@@ -247,7 +259,8 @@ public final class HologramService {
         if (v == null || bp == null) {
             return null;
         }
-        return "Layer " + (s.layer + 1) + "/" + bp.height() + " - " + v.layerDone + "/" + v.layerTotal + " blok";
+        return "Layer " + (s.layer + 1) + "/" + bp.height() + " (Y=" + (s.y + s.layer) + ") - "
+                + v.layerDone + "/" + v.layerTotal + " blok";
     }
 
     // ------------------------------------------------------------------ bersih-bersih
