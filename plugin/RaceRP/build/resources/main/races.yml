@@ -32,7 +32,7 @@
 #   Awali dengan "!" (diapit tanda kutip) untuk kebalikan: "!underwater".
 #   Gabungkan dengan + untuk "dan": "recently_hit+on_land" = baru dipukul DAN di darat.
 #
-# Catatan: in_combat dan recently_hit hanya berlaku untuk PvP (sesama player, 30 detik).
+# Catatan: in_combat dan recently_hit hanya berlaku untuk PvP (sesama player, 60 detik / 1 menit).
 # Setelah mengubah file ini: /race reload
 
 categories:
@@ -52,7 +52,7 @@ races:
     description: "Penghuni laut sejati. Tidak boleh keluar dari air."
     effects:
       - type: dolphins_grace
-        unless: [in_combat]           # hit / kena hit player -> hilang selama combat (30 detik)
+        unless: [in_combat]           # hit / kena hit player -> hilang selama combat (60 detik)
       - type: conduit_power           # tetap aktif walau combat / mob
       - type: slowness
         amplifier: 2                  # Slowness III saat kaki di darat (keluar air)
@@ -127,7 +127,7 @@ races:
     effects:
       - type: speed
         amplifier: 0
-        unless: [in_combat]           # hit / kena hit player -> Speed hilang (30 detik)
+        unless: [in_combat]           # hit / kena hit player -> Speed hilang (60 detik)
       - type: night_vision
         when: [dark]                  # otomatis aktif di area gelap
     drains:
@@ -148,7 +148,7 @@ races:
     effects:
       - type: speed
         amplifier: 0
-        unless: [in_combat]           # hit / kena hit player -> Speed hilang (30 detik)
+        unless: [in_combat]           # hit / kena hit player -> Speed hilang (60 detik)
       - type: night_vision
         when: [dark]                  # otomatis aktif di area gelap
     combat-buff:

@@ -9,8 +9,8 @@ public final class CombatTracker {
 
     private final Map<UUID, Long> lastCombat = new HashMap<>();
     private final Map<UUID, Long> lastHit = new HashMap<>();
-    private long combatMs = 30_000L;
-    private long hitMs = 30_000L;
+    private long combatMs = 60_000L;
+    private long hitMs = 60_000L;
 
     public void configure(double combatSeconds, double hitSeconds) {
         this.combatMs = (long) (combatSeconds * 1000.0);

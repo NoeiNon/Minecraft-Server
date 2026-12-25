@@ -1,0 +1,8 @@
+# Metadata tampilan tiap rumah di menu. Opsional: schematic tanpa entri tetap muncul
+# dengan nama dari nama file.
+# Kuncinya = nama file tanpa .schem (huruf kecil, spasi jadi _).
+houses:
+  rumah_a:
+    display: "Rumah A"
+    description: "Rumah kayu dua lantai."
+    icon: OAK_DOOR

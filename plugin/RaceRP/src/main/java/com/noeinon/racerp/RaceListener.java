@@ -14,10 +14,14 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityToggleGlideEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.ItemStack;
+
+import java.util.Iterator;
 
 public final class RaceListener implements Listener {
 
@@ -146,21 +150,79 @@ public final class RaceListener implements Listener {
         }
     }
 
+    /** Mencegah item temp-glider Avian dicuri, dipindahkan, atau diduplikasi lewat inventory. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onInventoryClick(InventoryClickEvent e) {
+        if (!(e.getWhoClicked() instanceof Player)) {
+            return;
+        }
+        ItemStack current = e.getCurrentItem();
+        ItemStack cursor = e.getCursor();
+        byte curTag = engine.tempGliderTag(current);
+        byte cursorTag = engine.tempGliderTag(cursor);
+        if (curTag == 1 || cursorTag == 1) {
+            e.setCancelled(true);
+            return;
+        }
+        if (curTag == 2) {
+            engine.stripPatchedGlider(current);
+        }
+        if (cursorTag == 2) {
+            engine.stripPatchedGlider(cursor);
+        }
+        int hb = e.getHotbarButton();
+        if (hb >= 0) {
+            ItemStack hotbar = e.getWhoClicked().getInventory().getItem(hb);
+            byte hbTag = engine.tempGliderTag(hotbar);
+            if (hbTag == 1) {
+                e.setCancelled(true);
+            } else if (hbTag == 2) {
+                engine.stripPatchedGlider(hotbar);
+            }
+        }
+    }
+
+    /** Mencegah item temp-glider Avian dibuang ke tanah. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDrop(PlayerDropItemEvent e) {
+        ItemStack stack = e.getItemDrop().getItemStack();
+        byte tag = engine.tempGliderTag(stack);
+        if (tag == 1) {
+            e.setCancelled(true);
+        } else if (tag == 2) {
+            engine.stripPatchedGlider(stack);
+            e.getItemDrop().setItemStack(stack);
+        }
+    }
+
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
+        engine.scrubTempGliders(e.getPlayer());
         refreshNextTick(e.getPlayer());
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         engine.reset(e.getPlayer());
+        engine.scrubTempGliders(e.getPlayer());
         engine.removeEspTarget(e.getPlayer().getUniqueId());
         combat.clear(e.getPlayer().getUniqueId());
     }
 
     @EventHandler
     public void onDeath(PlayerDeathEvent e) {
+        Iterator<ItemStack> it = e.getDrops().iterator();
+        while (it.hasNext()) {
+            ItemStack drop = it.next();
+            byte tag = engine.tempGliderTag(drop);
+            if (tag == 1) {
+                it.remove();
+            } else if (tag == 2) {
+                engine.stripPatchedGlider(drop);
+            }
+        }
         engine.reset(e.getPlayer());
+        engine.scrubTempGliders(e.getPlayer());
         engine.removeEspTarget(e.getPlayer().getUniqueId());
         combat.clear(e.getPlayer().getUniqueId());
     }

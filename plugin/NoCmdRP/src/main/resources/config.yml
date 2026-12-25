@@ -1,0 +1,23 @@
+# ===== Pengaturan NoCmdRP =====
+
+# Aktifkan pemblokiran command untuk player biasa (tanpa permission nocmdrp.bypass)?
+enabled: true
+
+# Blokir command dengan namespace plugin (contoh: /bukkit:pl, /minecraft:me, /paper:version)
+# kecuali ditulis persis di allowed-commands.
+block-namespaced-commands: true
+
+# Pesan saat player biasa mencoba menjalankan command yang diblokir (format MiniMessage).
+# Kosongkan ("") jika tidak ingin menampilkan pesan apa pun (benar-benar senyap).
+block-message: "<red>Kamu tidak punya izin menggunakan perintah."
+
+# Daftar command yang BOLEH dilihat & dipakai player biasa (huruf kecil, tanpa "/").
+# Kosong [] = SEMUA command diblokir total (tidak bisa dipakai maupun diintip).
+# Contoh kalau nanti mau izinkan perintah tertentu:
+# allowed-commands:
+#   - ras
+#   - race
+#   - msg
+#   - tell
+#   - r
+allowed-commands: []

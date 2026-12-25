@@ -7,11 +7,11 @@ tick-interval-ticks: 10
 effect-duration-seconds: 2
 
 # "Combat" = baru saja memukul atau dipukul PLAYER lain (PvP), selama detik ini.
-# Mob tidak memicu status combat.
-combat-seconds: 30
+# Reset kembali ke penuh tiap ada hit PvP; mob tidak memicu status combat.
+combat-seconds: 60
 
 # "recently_hit" = baru saja DIPUKUL oleh PLAYER lain (PvP), selama detik ini.
-hit-suppress-seconds: 30
+hit-suppress-seconds: 60
 
 # true = berdiri di bawah hujan dianggap "basah" secara global (untuk kondisi wet / on_land).
 # Biarkan false karena Aquatic tidak boleh menganggap hujan sebagai air.
@@ -20,6 +20,9 @@ rain-counts-as-water: false
 
 # Tampilkan partikel potion dari efek ras?
 show-effect-particles: false
+
+# Tampilkan ikon status efek ras di pojok kanan atas HUD?
+show-effect-icons: false
 
 # Pemain boleh memilih ras sendiri lewat /race choose (untuk tes).
 # Matikan (false) setelah menu pembuatan karakter jadi.

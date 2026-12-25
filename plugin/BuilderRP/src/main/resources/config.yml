@@ -1,0 +1,33 @@
+# ===== Pengaturan BuilderRP =====
+
+# Folder schematic (relatif ke folder plugin). File TIDAK PERNAH dikirim ke pemain.
+schematics-folder: "schematics"
+
+# Muat semua schematic saat server nyala? (false = dimuat saat pertama dipakai)
+preload-on-start: false
+
+# Berapa blueprint aktif yang boleh dimiliki satu builder sekaligus.
+max-sites-per-builder: 3
+
+# Hologram hanya tampil jika builder berada dalam jarak ini (blok) dari site.
+view-distance: 64
+
+# Batas jumlah hologram per layer yang ditampilkan sekaligus (menjaga performa).
+max-holograms: 1500
+
+# Ukuran hologram (1.0 = sebesar blok penuh). Kecil = terlihat seperti "hantu" di tengah blok.
+hologram-scale: 0.6
+
+# Hologram menyala (glow): putih = belum dipasang, merah = salah blok.
+glow: true
+
+# Pindah layer otomatis jika layer yang sekarang sudah selesai.
+auto-layer: true
+
+# Cara mencocokkan blok yang sudah dipasang:
+#   material = cukup jenis blok sama (arah tangga/pintu diabaikan)
+#   exact    = harus sama persis termasuk arah/state
+match-mode: material
+
+# Item yang dipakai sebagai blueprint.
+blueprint-item: PAPER

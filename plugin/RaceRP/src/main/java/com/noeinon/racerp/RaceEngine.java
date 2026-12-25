@@ -9,15 +9,25 @@ import com.noeinon.racerp.Race.FlightSpec;
 import com.noeinon.racerp.Race.KnockbackCounterSpec;
 import com.noeinon.racerp.Race.MoistureSpec;
 import com.noeinon.racerp.Race.PackEffectSpec;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.Equippable;
+import net.kyori.adventure.key.Key;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.HeightMap;
 import org.bukkit.Input;
 import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
@@ -86,18 +96,24 @@ public final class RaceEngine {
         long lastAvianStaminaTickMs;
         long lastStaminaHudMs;
         long lastHeightHintMs;
+        boolean modifiedGravity;
     }
+
+    private static final byte DUMMY_GLIDER = 1;
+    private static final byte PATCHED_GLIDER = 2;
 
     private final RaceRP plugin;
     private final RaceManager races;
     private final Conditions cond;
     private final CombatTracker combat;
     private final AvianEspManager esp;
+    private final NamespacedKey tempGliderKey;
     private final Map<UUID, Runtime> runtime = new HashMap<>();
     private final Set<UUID> activeAvians = new HashSet<>();
 
     private int refreshTicks = 40;
     private boolean particles = false;
+    private boolean icons = false;
 
     public RaceEngine(RaceRP plugin, RaceManager races, Conditions cond, CombatTracker combat) {
         this.plugin = plugin;
@@ -105,11 +121,13 @@ public final class RaceEngine {
         this.cond = cond;
         this.combat = combat;
         this.esp = new AvianEspManager(plugin);
+        this.tempGliderKey = new NamespacedKey(plugin, "temp_glider");
     }
 
-    public void configure(double effectDurationSeconds, boolean showParticles) {
+    public void configure(double effectDurationSeconds, boolean showParticles, boolean showIcons) {
         this.refreshTicks = Math.max(20, (int) Math.round(effectDurationSeconds * 20.0));
         this.particles = showParticles;
+        this.icons = showIcons;
     }
 
     // ------------------------------------------------------------------ loop
@@ -161,8 +179,11 @@ public final class RaceEngine {
             }
         }
 
-        // 4. Jika sayap Avian patah (hit PvP ke-2 saat melayang), matikan Slow Falling
-        if (rt.avianState == AvianState.BROKEN_FALL) {
+        // 4. Matikan Slow Falling saat sedang terbang penuh (supaya tidak menyeret turun seperti jatuh)
+        //    atau saat sayap Avian patah (terjun bebas).
+        if (rt.avianState == AvianState.FLYING
+                || rt.avianState == AvianState.WOUNDED_LOSING_FLIGHT
+                || rt.avianState == AvianState.BROKEN_FALL) {
             desired.remove(PotionEffectType.SLOW_FALLING);
         }
 
@@ -205,8 +226,8 @@ public final class RaceEngine {
                     continue;
                 }
             }
-            // ambient=false, particles=configurable (default false), icon=true -> tanpa suara efek
-            p.addPotionEffect(new PotionEffect(type, targetDuration, amp, false, particles, true));
+            // ambient=false, particles=false, icon=false (default) -> tanpa partikel, tanpa ikon HUD, tanpa suara efek
+            p.addPotionEffect(new PotionEffect(type, targetDuration, amp, false, particles, icons));
             rt.applied.add(type);
         }
 
@@ -711,9 +732,117 @@ public final class RaceEngine {
         }
     }
 
+    private void restoreAvianGravity(Player p, Runtime rt) {
+        if (rt.modifiedGravity) {
+            p.setGravity(true);
+            rt.modifiedGravity = false;
+        }
+    }
+
+    /**
+     * Memberi komponen GLIDER sementara pada slot chestplate agar client benar-benar
+     * mempertahankan pose terbang elytra (seperti pakai roket) tanpa mengayun tangan/kaki.
+     * Tidak menampilkan model sayap elytra vanilla sehingga cocok untuk rig Figura.
+     */
+    private void enableTempGlider(Player p) {
+        PlayerInventory inv = p.getInventory();
+        ItemStack chest = inv.getChestplate();
+        if (chest == null || chest.getType().isAir()) {
+            ItemStack dummy = new ItemStack(Material.FEATHER);
+            ItemMeta meta = dummy.getItemMeta();
+            if (meta != null) {
+                meta.setHideTooltip(true);
+                meta.getPersistentDataContainer().set(tempGliderKey, PersistentDataType.BYTE, DUMMY_GLIDER);
+                dummy.setItemMeta(meta);
+            }
+            dummy.setData(DataComponentTypes.EQUIPPABLE, Equippable.equippable(EquipmentSlot.CHEST)
+                    .equipSound(Key.key("minecraft:intentionally_empty"))
+                    .damageOnHurt(false)
+                    .swappable(false)
+                    .dispensable(false)
+                    .equipOnInteract(false)
+                    .build());
+            dummy.setData(DataComponentTypes.GLIDER);
+            inv.setChestplate(dummy);
+        } else if (!chest.hasData(DataComponentTypes.GLIDER)) {
+            ItemMeta meta = chest.getItemMeta();
+            if (meta != null) {
+                meta.getPersistentDataContainer().set(tempGliderKey, PersistentDataType.BYTE, PATCHED_GLIDER);
+                chest.setItemMeta(meta);
+            }
+            chest.setData(DataComponentTypes.GLIDER);
+            inv.setChestplate(chest);
+        }
+    }
+
+    private void disableTempGlider(Player p) {
+        PlayerInventory inv = p.getInventory();
+        ItemStack chest = inv.getChestplate();
+        if (chest == null || chest.getType().isAir()) {
+            return;
+        }
+        byte tag = tempGliderTag(chest);
+        if (tag == DUMMY_GLIDER) {
+            inv.setChestplate(null);
+        } else if (tag == PATCHED_GLIDER) {
+            stripPatchedGlider(chest);
+            inv.setChestplate(chest);
+        }
+    }
+
+    public byte tempGliderTag(ItemStack item) {
+        if (item == null || item.getType().isAir()) {
+            return 0;
+        }
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) {
+            return 0;
+        }
+        Byte val = meta.getPersistentDataContainer().get(tempGliderKey, PersistentDataType.BYTE);
+        return val == null ? 0 : val;
+    }
+
+    public void stripPatchedGlider(ItemStack item) {
+        if (item == null || item.getType().isAir()) {
+            return;
+        }
+        item.unsetData(DataComponentTypes.GLIDER);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.getPersistentDataContainer().remove(tempGliderKey);
+            item.setItemMeta(meta);
+        }
+    }
+
+    /** Membersihkan sisa temp glider dari seluruh inventory (aman setelah crash/death/quit). */
+    public void scrubTempGliders(Player p) {
+        PlayerInventory inv = p.getInventory();
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack item = inv.getItem(i);
+            byte tag = tempGliderTag(item);
+            if (tag == DUMMY_GLIDER) {
+                inv.setItem(i, null);
+            } else if (tag == PATCHED_GLIDER) {
+                stripPatchedGlider(item);
+                inv.setItem(i, item);
+            }
+        }
+        disableTempGlider(p);
+    }
+
+    private void removePluginSlowFalling(Player p, Runtime rt) {
+        PotionEffect sf = p.getPotionEffect(PotionEffectType.SLOW_FALLING);
+        if (sf != null && sf.getDuration() <= durationFor(PotionEffectType.SLOW_FALLING) + 5) {
+            p.removePotionEffect(PotionEffectType.SLOW_FALLING);
+            rt.applied.remove(PotionEffectType.SLOW_FALLING);
+        }
+    }
+
     private void dropAvianBecauseWet(Player p, Runtime rt) {
         rt.avianState = AvianState.WOUNDED_SLOW_FALL;
         rt.lastAvianStaminaTickMs = 0L;
+        restoreAvianGravity(p, rt);
+        disableTempGlider(p);
         clearTempJumpBoost(p);
         if (p.isGliding()) {
             p.setGliding(false);
@@ -733,6 +862,8 @@ public final class RaceEngine {
             rt.avianStaminaCooldownUntilMs = now + (long) (spec.staminaCooldownSeconds() * 1000.0);
             rt.avianState = AvianState.WOUNDED_SLOW_FALL;
             rt.lastAvianStaminaTickMs = 0L;
+            restoreAvianGravity(p, rt);
+            disableTempGlider(p);
             clearTempJumpBoost(p);
             if (p.isGliding()) {
                 p.setGliding(false);
@@ -858,8 +989,15 @@ public final class RaceEngine {
                         } else {
                             rt.avianState = AvianState.FLYING;
                             rt.lastAvianStaminaTickMs = now;
+                            removePluginSlowFalling(p, rt);
+                            enableTempGlider(p);
+                            p.setGravity(false);
+                            rt.modifiedGravity = true;
                             p.setGliding(true);
                             p.setFallDistance(0.0f);
+                            // Dorongan awal seperti roket elytra saat mulai meluncur
+                            Vector boost = p.getLocation().getDirection().normalize().multiply(spec.maxSpeed());
+                            p.setVelocity(boost);
                         }
                     }
                 }
@@ -911,6 +1049,8 @@ public final class RaceEngine {
                     if (progress >= 1.0) {
                         rt.avianState = AvianState.WOUNDED_SLOW_FALL;
                         rt.lastAvianStaminaTickMs = 0L;
+                        restoreAvianGravity(p, rt);
+                        disableTempGlider(p);
                         p.setGliding(false);
                         esp.clearViewer(id);
                         plugin.actionBar(p, "<yellow>Daya terbang habis! Beralih ke Slow Falling.");
@@ -987,14 +1127,12 @@ public final class RaceEngine {
             return;
         }
 
-        Vector vel = p.getVelocity().multiply(0.6).add(target.multiply(0.4));
-        if (vel.length() > speed && speed > 0.0) {
-            double curY = vel.getY();
-            vel.normalize().multiply(speed);
-            if (curY < vel.getY()) {
-                vel.setY(curY);
-            }
-        }
+        // Formula dorongan seperti roket elytra vanilla: meluncur lurus mengikuti arah pandang tanpa turun
+        Vector cur = p.getVelocity();
+        Vector vel = new Vector(
+                cur.getX() + (target.getX() - cur.getX()) * 0.5,
+                cur.getY() + (target.getY() - cur.getY()) * 0.5,
+                cur.getZ() + (target.getZ() - cur.getZ()) * 0.5);
         p.setVelocity(vel);
     }
 
@@ -1042,18 +1180,17 @@ public final class RaceEngine {
             case FLYING -> {
                 rt.avianState = AvianState.WOUNDED_LOSING_FLIGHT;
                 rt.avianWoundedStartMs = System.currentTimeMillis();
+                restoreAvianGravity(victim, rt);
                 plugin.actionBar(victim, "<yellow>Sayap terkena hit! Kecepatan -50%, perlahan kehilangan daya terbang...");
             }
             case WOUNDED_LOSING_FLIGHT, WOUNDED_SLOW_FALL -> {
                 rt.avianState = AvianState.BROKEN_FALL;
                 rt.lastAvianStaminaTickMs = 0L;
+                restoreAvianGravity(victim, rt);
+                disableTempGlider(victim);
                 victim.setGliding(false);
                 esp.clearViewer(victim.getUniqueId());
-                PotionEffect sf = victim.getPotionEffect(PotionEffectType.SLOW_FALLING);
-                if (sf != null && sf.getDuration() <= durationFor(PotionEffectType.SLOW_FALLING) + 5) {
-                    victim.removePotionEffect(PotionEffectType.SLOW_FALLING);
-                    rt.applied.remove(PotionEffectType.SLOW_FALLING);
-                }
+                removePluginSlowFalling(victim, rt);
                 plugin.actionBar(victim, "<red>Sayap rusak! Slow Falling hilang — kamu terjun bebas!");
             }
             default -> {
@@ -1064,6 +1201,8 @@ public final class RaceEngine {
     private void stopAvianFlight(Player p, Runtime rt, boolean resetFall) {
         rt.avianState = AvianState.GROUNDED;
         rt.lastAvianStaminaTickMs = 0L;
+        restoreAvianGravity(p, rt);
+        disableTempGlider(p);
         activeAvians.remove(p.getUniqueId());
         esp.clearViewer(p.getUniqueId());
         clearTempJumpBoost(p);
@@ -1092,6 +1231,8 @@ public final class RaceEngine {
         if (rt.avianState != AvianState.GROUNDED) {
             stopAvianFlight(p, rt, false);
         } else {
+            restoreAvianGravity(p, rt);
+            disableTempGlider(p);
             activeAvians.remove(p.getUniqueId());
             esp.clearViewer(p.getUniqueId());
         }

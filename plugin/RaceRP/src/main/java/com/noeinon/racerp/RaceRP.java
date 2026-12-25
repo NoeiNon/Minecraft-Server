@@ -60,12 +60,13 @@ public final class RaceRP extends JavaPlugin {
         int interval = Math.max(2, getConfig().getInt("tick-interval-ticks", 10));
 
         combat.configure(
-                getConfig().getDouble("combat-seconds", 30.0),
-                getConfig().getDouble("hit-suppress-seconds", 30.0));
+                getConfig().getDouble("combat-seconds", 60.0),
+                getConfig().getDouble("hit-suppress-seconds", 60.0));
         conditions.configure(getConfig().getBoolean("rain-counts-as-water", false));
         engine.configure(
                 getConfig().getDouble("effect-duration-seconds", 2.0),
-                getConfig().getBoolean("show-effect-particles", false));
+                getConfig().getBoolean("show-effect-particles", false),
+                getConfig().getBoolean("show-effect-icons", false));
 
         engine.resetAll();
         races.load();
@@ -77,7 +78,7 @@ public final class RaceRP extends JavaPlugin {
             flightTask.cancel();
         }
         task = getServer().getScheduler().runTaskTimer(this, engine::tickAll, 20L, interval);
-        flightTask = getServer().getScheduler().runTaskTimer(this, engine::tickAvianFlight, 10L, 2L);
+        flightTask = getServer().getScheduler().runTaskTimer(this, engine::tickAvianFlight, 10L, 1L);
     }
 
     // ------------------------------------------------------------------ pesan

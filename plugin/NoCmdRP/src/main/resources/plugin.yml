@@ -1,0 +1,17 @@
+name: NoCmdRP
+version: '${version}'
+main: com.noeinon.nocmdrp.NoCmdRP
+api-version: '1.21'
+description: Memblokir seluruh perintah dan tab-complete/intip command untuk player biasa.
+commands:
+  nocmdrp:
+    description: Perintah admin NoCmdRP
+    usage: /<command> reload
+    permission: nocmdrp.admin
+permissions:
+  nocmdrp.bypass:
+    description: Boleh melihat dan memakai semua perintah server
+    default: op
+  nocmdrp.admin:
+    description: Boleh memuat ulang config NoCmdRP
+    default: op
