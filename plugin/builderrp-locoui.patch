@@ -1,84 +1,118 @@
-diff --git a/plugin/BuilderRP/src/main/java/com/noeinon/builderrp/BuilderCommand.java b/plugin/BuilderRP/src/main/java/com/noeinon/builderrp/BuilderCommand.java
-index ebc8e80..62b9528 100644
---- a/plugin/BuilderRP/src/main/java/com/noeinon/builderrp/BuilderCommand.java
-+++ b/plugin/BuilderRP/src/main/java/com/noeinon/builderrp/BuilderCommand.java
-@@ -8,8 +8,10 @@ import org.bukkit.entity.Player;
- import org.bukkit.inventory.ItemStack;
+diff --git a/plugin/BuilderRP/src/main/java/com/noeinon/builderrp/BuilderRP.java b/plugin/BuilderRP/src/main/java/com/noeinon/builderrp/BuilderRP.java
+index 5709531..4ad241f 100644
+--- a/plugin/BuilderRP/src/main/java/com/noeinon/builderrp/BuilderRP.java
++++ b/plugin/BuilderRP/src/main/java/com/noeinon/builderrp/BuilderRP.java
+@@ -32,6 +32,7 @@ public final class BuilderRP extends JavaPlugin {
+         items = new BlueprintItems(this);
  
- import java.util.ArrayList;
-+import java.util.HashMap;
- import java.util.List;
- import java.util.Locale;
-+import java.util.Map;
- import java.util.UUID;
- import java.util.stream.Collectors;
+         catalog.reload();
++        LocoUiSync.sync(this, catalog);
+         sites.load();
+         holograms.purgeLeftovers();
  
-@@ -24,6 +26,9 @@ public final class BuilderCommand implements TabExecutor {
-     private final HologramService holograms;
-     private final BlueprintItems items;
- 
-+    /** Klien yang diketik di /bld menu, dipakai saat builder memilih rumah dari HUD. */
-+    private final Map<UUID, String> pendingClient = new HashMap<>();
-+
-     public BuilderCommand(BuilderRP plugin, Catalog catalog, SiteManager sites,
-                           HologramService holograms, BlueprintItems items) {
-         this.plugin = plugin;
-@@ -43,6 +48,7 @@ public final class BuilderCommand implements TabExecutor {
-         }
-         switch (sub) {
-             case "menu" -> menu(sender, args);
-+            case "pick" -> pick(sender, args);
-             case "layer" -> layer(sender, args);
-             case "rotate" -> rotate(sender);
-             case "lock" -> lock(sender, true);
-@@ -86,9 +92,31 @@ public final class BuilderCommand implements TabExecutor {
-             return;
-         }
-         String client = args.length >= 2 ? String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length)) : "";
-+        if (Bukkit.getPluginManager().isPluginEnabled("LocoUI")) {
-+            pendingClient.put(p.getUniqueId(), client);
-+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "locoui open builder " + p.getName());
-+            return;
-+        }
-         new BlueprintMenu(catalog, client, 0).open(p);
+@@ -65,6 +66,7 @@ public final class BuilderRP extends JavaPlugin {
+         reloadConfig();
+         holograms.clearAll();
+         catalog.reload();
++        LocoUiSync.sync(this, catalog);
+         sites.load();
      }
  
-+    /** Dipanggil kartu di HUD LocoUI: /bld pick <id> */
-+    private void pick(CommandSender s, String[] args) {
-+        if (!(s instanceof Player p)) {
-+            plugin.send(s, "<red>Hanya untuk pemain.");
-+            return;
-+        }
-+        Catalog.Entry e = args.length >= 2 ? catalog.entry(args[1]) : null;
-+        if (e == null) {
-+            plugin.send(p, "<red>Rumah tidak ditemukan di server.");
-+            return;
-+        }
-+        String client = pendingClient.getOrDefault(p.getUniqueId(), "");
-+        p.getInventory().addItem(items.create(e, client, null))
-+                .values().forEach(left -> p.getWorld().dropItemNaturally(p.getLocation(), left));
-+        plugin.send(p, "<green>Blueprint " + BuilderRP.esc(e.display()) + " diambil.");
+diff --git a/plugin/BuilderRP/src/main/java/com/noeinon/builderrp/Catalog.java b/plugin/BuilderRP/src/main/java/com/noeinon/builderrp/Catalog.java
+index 86341db..ab6cb7a 100644
+--- a/plugin/BuilderRP/src/main/java/com/noeinon/builderrp/Catalog.java
++++ b/plugin/BuilderRP/src/main/java/com/noeinon/builderrp/Catalog.java
+@@ -62,7 +62,8 @@ public final class Catalog {
+                 String name = p.getFileName().toString();
+                 String lower = name.toLowerCase(Locale.ROOT);
+                 if (lower.endsWith(".schem")) {
+-                    String id = lower.substring(0, lower.length() - 6).replace(' ', '_');
++                    String base = name.substring(0, name.length() - 6).replace(' ', '_');
++                    String id = base.toLowerCase(Locale.ROOT);
+                     ConfigurationSection s = houses == null ? null : houses.getConfigurationSection(id);
+                     Material icon = Material.OAK_DOOR;
+                     if (s != null && s.getString("icon") != null) {
+@@ -73,7 +74,7 @@ public final class Catalog {
+                     }
+                     entries.put(id, new Entry(
+                             id,
+-                            s == null ? prettify(id) : s.getString("display", prettify(id)),
++                            s == null ? prettify(base) : s.getString("display", prettify(base)),
+                             s == null ? "" : s.getString("description", ""),
+                             icon,
+                             p));
+diff --git a/plugin/BuilderRP/src/main/java/com/noeinon/builderrp/LocoUiSync.java b/plugin/BuilderRP/src/main/java/com/noeinon/builderrp/LocoUiSync.java
+new file mode 100644
+index 0000000..228927f
+--- /dev/null
++++ b/plugin/BuilderRP/src/main/java/com/noeinon/builderrp/LocoUiSync.java
+@@ -0,0 +1,58 @@
++package com.noeinon.builderrp;
++
++import org.bukkit.Bukkit;
++
++import java.io.File;
++import java.io.IOException;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.Files;
++import java.util.List;
++import java.util.regex.Matcher;
++import java.util.stream.Collectors;
++
++/** Menyamakan daftar rumah di builder.ui dengan isi folder schematics. */
++final class LocoUiSync {
++
++    private LocoUiSync() {
 +    }
 +
-     /** Site yang sedang dikerjakan: yang paling dekat dengan pemain. */
-     private SiteManager.Site active(Player p) {
-         SiteManager.Site s = sites.nearest(p.getUniqueId(), p.getLocation(), 256, false);
-diff --git a/plugin/BuilderRP/src/main/resources/plugin.yml b/plugin/BuilderRP/src/main/resources/plugin.yml
-index 42b2d6e..00d681f 100644
---- a/plugin/BuilderRP/src/main/resources/plugin.yml
-+++ b/plugin/BuilderRP/src/main/resources/plugin.yml
-@@ -2,12 +2,13 @@ name: BuilderRP
- version: '${version}'
- main: com.noeinon.builderrp.BuilderRP
- api-version: '1.21'
-+softdepend: [LocoUI]
- description: Sistem builder roleplay - schematic tetap di server, builder hanya melihat blueprint hologram.
- commands:
-   builder:
-     description: Perintah sistem builder
-     aliases: [bld]
--    usage: /<command> <menu|layer|rotate|lock|unlock|progress|item|sites|remove|give|list|reload>
-+    usage: /<command> <menu|pick|layer|rotate|lock|unlock|progress|item|sites|remove|give|list|reload>
- permissions:
-   builderrp.builder:
-     description: Memakai menu blueprint dan membangun dari blueprint
++    static void sync(BuilderRP plugin, Catalog catalog) {
++        File loco = new File(plugin.getDataFolder().getParentFile(), "LocoUI");
++        File page = new File(loco, "content/pages/builder.ui");
++        if (!page.isFile()) {
++            page = new File(loco, "pages/builder.ui");
++        }
++        if (!page.isFile()) {
++            return;
++        }
++        List<Catalog.Entry> all = catalog.all();
++        try {
++            String old = Files.readString(page.toPath(), StandardCharsets.UTF_8);
++            String text = replace(old, "IDS", list(all.stream().map(Catalog.Entry::id).collect(Collectors.toList())));
++            text = replace(text, "NAMA", list(all.stream().map(Catalog.Entry::display).collect(Collectors.toList())));
++            text = replace(text, "TOTAL", String.valueOf(all.size()));
++            if (text.equals(old)) {
++                return;
++            }
++            Files.writeString(page.toPath(), text, StandardCharsets.UTF_8);
++            plugin.getLogger().info("builder.ui diperbarui: " + all.size() + " rumah.");
++            String reload = plugin.getConfig().getString("locoui-reload-command", "");
++            if (!reload.isBlank() && plugin.isEnabled()) {
++                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), reload);
++            }
++        } catch (IOException ex) {
++            plugin.getLogger().warning("Gagal memperbarui builder.ui: " + ex.getMessage());
++        }
++    }
++
++    private static String replace(String text, String name, String value) {
++        return text.replaceFirst("(?m)^([ \\t]*const " + name + "[ \\t]*=[ \\t]*)[^\\r\\n]*",
++                "$1" + Matcher.quoteReplacement(value));
++    }
++
++    private static String list(List<String> values) {
++        return values.stream()
++                .map(v -> "\"" + v.replaceAll("[\"\\\\$<>{}]", "") + "\"")
++                .collect(Collectors.joining(", ", "[", "]"));
++    }
++}
+diff --git a/plugin/BuilderRP/src/main/resources/config.yml b/plugin/BuilderRP/src/main/resources/config.yml
+index 4110ff5..e952b2c 100644
+--- a/plugin/BuilderRP/src/main/resources/config.yml
++++ b/plugin/BuilderRP/src/main/resources/config.yml
+@@ -31,3 +31,6 @@ match-mode: material
+ 
+ # Item yang dipakai sebagai blueprint.
+ blueprint-item: PAPER
++
++# Perintah console untuk memuat ulang halaman LocoUI setelah builder.ui berubah (kosong = tidak ada).
++locoui-reload-command: ""

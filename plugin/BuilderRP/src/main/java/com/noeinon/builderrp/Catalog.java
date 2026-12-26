@@ -62,7 +62,8 @@ public final class Catalog {
                 String name = p.getFileName().toString();
                 String lower = name.toLowerCase(Locale.ROOT);
                 if (lower.endsWith(".schem")) {
-                    String id = lower.substring(0, lower.length() - 6).replace(' ', '_');
+                    String base = name.substring(0, name.length() - 6).replace(' ', '_');
+                    String id = base.toLowerCase(Locale.ROOT);
                     ConfigurationSection s = houses == null ? null : houses.getConfigurationSection(id);
                     Material icon = Material.OAK_DOOR;
                     if (s != null && s.getString("icon") != null) {
@@ -73,7 +74,7 @@ public final class Catalog {
                     }
                     entries.put(id, new Entry(
                             id,
-                            s == null ? prettify(id) : s.getString("display", prettify(id)),
+                            s == null ? prettify(base) : s.getString("display", prettify(base)),
                             s == null ? "" : s.getString("description", ""),
                             icon,
                             p));

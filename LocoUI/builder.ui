@@ -1,73 +1,154 @@
 page builder {
-    mode: ui    // wajib "ui" supaya ada cursor dan bisa diklik
+    mode: ui
 
-    // ===== DAFTAR RUMAH =====
-    // IDS  = nama file .schem (huruf kecil, spasi jadi _)
-    // NAMA = tulisan di kartu, urutannya harus sama dengan IDS
-    // TOTAL = jumlah rumah
-    // rumah_b sampai rumah_e cuma contoh, ganti dengan punyamu
-    const IDS   = ["rumah_a", "rumah_b", "rumah_c", "rumah_d", "rumah_e"]
-    const NAMA  = ["Rumah A", "Rumah B", "Rumah C", "Rumah D", "Rumah E"]
-    const TOTAL = 5
+    // Diisi otomatis oleh BuilderRP (urut nama file). Indeks 0 = Semua, 1..4 = kategori 001..004
+    const IDS    = ["001-trx"]
+    const NAMA   = ["001-TRX"]
+    const TOTAL  = 1
+    const GAMBAR = ["./"]
+    const ADA    = [0]    // 1 = rumah punya PNG preview
+    const MULAI  = [0, 0, 1, 1, 1]
+    const JUMLAH = [1, 1, 0, 0, 0]
+    const POS    = [0, 1, 2, 2, 2]    // urutan tab, tab kosong disembunyikan
 
-    state hal = 0      // halaman sekarang (mulai dari 0)
-    state geser = 0    // offset animasi slide
+    state tab = 0      // 0 = Blueprint, 1 = Progress
+    state kat = 0
+    state hal = 0
+    state geser = 0
+    state yakin = 0    // nomor blueprint yang menunggu konfirmasi hapus
 
-    // ===== BACKGROUND + JUDUL =====
-    panel bg { x: 487, y: 253, width: 947, height: 574, color: #1c2536, opacity: 255, rounded: soft }
-    text judul { x: 960, y: 295, size: 200, align: center, text: "<b>PILIH RUMAH</b>" }
+    panel bg { x: 487, y: 253, width: 947, height: 574, color: #f4f5fb, rounded: soft, opacity: 255 }
+    panel pelangi0 { x: 509, y: 253, width: 151, height: 6, color: #ffb3ba }
+    panel pelangi1 { x: 660, y: 253, width: 151, height: 6, color: #ffdfba }
+    panel pelangi2 { x: 811, y: 253, width: 151, height: 6, color: #fff5ba }
+    panel pelangi3 { x: 962, y: 253, width: 151, height: 6, color: #baffc9 }
+    panel pelangi4 { x: 1113, y: 253, width: 151, height: 6, color: #bae1ff }
+    panel pelangi5 { x: 1264, y: 253, width: 151, height: 6, color: #d7baff }
+    panel side { x: 503, y: 275, width: 160, height: 536, color: #ffffff, rounded: soft }
+    panel m_bp { x: 515, y: 300, width: 136, height: 48, color: #e9f3ff, rounded: soft, hover_color: #d6e9ff }
+    panel m_pr { x: 515, y: 358, width: 136, height: 48, color: #f1ecff, rounded: soft, hover_color: #e2d9ff }
+    panel m_on { x: 507, y: 300 + tab * 58, width: 5, height: 48, color: #b48cff }
+    text m_bp_t { x: 583, y: 316, size: 128, align: center, text: "<#2e3250>Blueprint", disable_hitbox: true }
+    text m_pr_t { x: 583, y: 374, size: 128, align: center, text: "<#2e3250>Progress", disable_hitbox: true }
+    text judul { x: 780, y: 290, size: 180, align: center, text: tab == 0 ? "<#2e3250><b>Blueprint</b>" : "<#2e3250><b>Progress</b>", disable_hitbox: true }
+    panel tutup { x: 1370, y: 273, width: 44, height: 44, color: #ffd9de, rounded: soft, hover_color: #ffb3ba }
+    text tutup_x { x: 1392, y: 287, size: 128, align: center, text: "<#2e3250>X", disable_hitbox: true }
 
-    panel tutup { x: 1370, y: 273, width: 44, height: 44, color: #424957, hover_color: #b84a4a, rounded: soft }
-    text tutup_x { x: 1392, y: 287, size: 128, align: center, text: "X", disable_hitbox: true }
+    // ===== KATEGORI =====
+    panel kat0 { x: 690, y: 345, width: 90, height: 40, color: #ffffff, rounded: soft, hover_color: #ece9ff, visible: tab == 0 }
+    text kat0_t { x: 735, y: 357, size: 112, align: center, text: "<#2e3250>Semua", disable_hitbox: true, visible: tab == 0 }
+    panel kat1 { x: 690 + POS[1] * 98, y: 345, width: 90, height: 40, color: #ffffff, rounded: soft, hover_color: #ece9ff, visible: tab == 0 ? JUMLAH[1] > 0 : false }
+    text kat1_t { x: 735 + POS[1] * 98, y: 357, size: 112, align: center, text: "<#2e3250>001", disable_hitbox: true, visible: tab == 0 ? JUMLAH[1] > 0 : false }
+    panel kat2 { x: 690 + POS[2] * 98, y: 345, width: 90, height: 40, color: #ffffff, rounded: soft, hover_color: #ece9ff, visible: tab == 0 ? JUMLAH[2] > 0 : false }
+    text kat2_t { x: 735 + POS[2] * 98, y: 357, size: 112, align: center, text: "<#2e3250>002", disable_hitbox: true, visible: tab == 0 ? JUMLAH[2] > 0 : false }
+    panel kat3 { x: 690 + POS[3] * 98, y: 345, width: 90, height: 40, color: #ffffff, rounded: soft, hover_color: #ece9ff, visible: tab == 0 ? JUMLAH[3] > 0 : false }
+    text kat3_t { x: 735 + POS[3] * 98, y: 357, size: 112, align: center, text: "<#2e3250>003", disable_hitbox: true, visible: tab == 0 ? JUMLAH[3] > 0 : false }
+    panel kat4 { x: 690 + POS[4] * 98, y: 345, width: 90, height: 40, color: #ffffff, rounded: soft, hover_color: #ece9ff, visible: tab == 0 ? JUMLAH[4] > 0 : false }
+    text kat4_t { x: 735 + POS[4] * 98, y: 357, size: 112, align: center, text: "<#2e3250>004", disable_hitbox: true, visible: tab == 0 ? JUMLAH[4] > 0 : false }
+    panel kat_on { x: 690 + POS[kat] * 98, y: 389, width: 90, height: 5, color: #d7baff, visible: tab == 0 }
 
-    // ===== 4 KARTU PREVIEW =====
-    panel kartu1 { x: 630 + geser, y: 370, width: 320, height: 180, color: #424957, hover_color: #596275, rounded: soft, visible: hal * 4 < TOTAL }
-    panel kartu2 { x: 970 + geser, y: 370, width: 320, height: 180, color: #424957, hover_color: #596275, rounded: soft, visible: hal * 4 + 1 < TOTAL }
-    panel kartu3 { x: 630 + geser, y: 570, width: 320, height: 180, color: #424957, hover_color: #596275, rounded: soft, visible: hal * 4 + 2 < TOTAL }
-    panel kartu4 { x: 970 + geser, y: 570, width: 320, height: 180, color: #424957, hover_color: #596275, rounded: soft, visible: hal * 4 + 3 < TOTAL }
+    // ===== KARTU (6 per halaman) =====
+    panel kartu0 { x: 690 + geser, y: 415, width: 228, height: 160, color: #ffffff, rounded: soft, hover_color: #eaf4ff, visible: tab == 0 ? hal * 6 + 0 < JUMLAH[kat] : false }
+    item ikon0 { x: 772 + geser, y: 447, size: 64, item: "minecraft:oak_door", visible: tab == 0 ? (hal * 6 + 0 < JUMLAH[kat] ? ADA[MULAI[kat] + hal * 6 + 0] == 0 : false) : false, disable_hitbox: true }
+    image gambar0 { x: 750 + geser, y: 425, width: 108, height: 108, image: GAMBAR[MULAI[kat] + hal * 6 + 0], visible: tab == 0 ? (hal * 6 + 0 < JUMLAH[kat] ? ADA[MULAI[kat] + hal * 6 + 0] == 1 : false) : false, disable_hitbox: true }
+    text nama0 { x: 804 + geser, y: 537, size: 112, align: center, text: hal * 6 + 0 < JUMLAH[kat] ? "<#2e3250>${NAMA[MULAI[kat] + hal * 6 + 0]}" : "", disable_hitbox: true, visible: tab == 0 ? hal * 6 + 0 < JUMLAH[kat] : false }
+    panel kartu1 { x: 928 + geser, y: 415, width: 228, height: 160, color: #ffffff, rounded: soft, hover_color: #eaf4ff, visible: tab == 0 ? hal * 6 + 1 < JUMLAH[kat] : false }
+    item ikon1 { x: 1010 + geser, y: 447, size: 64, item: "minecraft:oak_door", visible: tab == 0 ? (hal * 6 + 1 < JUMLAH[kat] ? ADA[MULAI[kat] + hal * 6 + 1] == 0 : false) : false, disable_hitbox: true }
+    image gambar1 { x: 988 + geser, y: 425, width: 108, height: 108, image: GAMBAR[MULAI[kat] + hal * 6 + 1], visible: tab == 0 ? (hal * 6 + 1 < JUMLAH[kat] ? ADA[MULAI[kat] + hal * 6 + 1] == 1 : false) : false, disable_hitbox: true }
+    text nama1 { x: 1042 + geser, y: 537, size: 112, align: center, text: hal * 6 + 1 < JUMLAH[kat] ? "<#2e3250>${NAMA[MULAI[kat] + hal * 6 + 1]}" : "", disable_hitbox: true, visible: tab == 0 ? hal * 6 + 1 < JUMLAH[kat] : false }
+    panel kartu2 { x: 1166 + geser, y: 415, width: 228, height: 160, color: #ffffff, rounded: soft, hover_color: #eaf4ff, visible: tab == 0 ? hal * 6 + 2 < JUMLAH[kat] : false }
+    item ikon2 { x: 1248 + geser, y: 447, size: 64, item: "minecraft:oak_door", visible: tab == 0 ? (hal * 6 + 2 < JUMLAH[kat] ? ADA[MULAI[kat] + hal * 6 + 2] == 0 : false) : false, disable_hitbox: true }
+    image gambar2 { x: 1226 + geser, y: 425, width: 108, height: 108, image: GAMBAR[MULAI[kat] + hal * 6 + 2], visible: tab == 0 ? (hal * 6 + 2 < JUMLAH[kat] ? ADA[MULAI[kat] + hal * 6 + 2] == 1 : false) : false, disable_hitbox: true }
+    text nama2 { x: 1280 + geser, y: 537, size: 112, align: center, text: hal * 6 + 2 < JUMLAH[kat] ? "<#2e3250>${NAMA[MULAI[kat] + hal * 6 + 2]}" : "", disable_hitbox: true, visible: tab == 0 ? hal * 6 + 2 < JUMLAH[kat] : false }
+    panel kartu3 { x: 690 + geser, y: 585, width: 228, height: 160, color: #ffffff, rounded: soft, hover_color: #eaf4ff, visible: tab == 0 ? hal * 6 + 3 < JUMLAH[kat] : false }
+    item ikon3 { x: 772 + geser, y: 617, size: 64, item: "minecraft:oak_door", visible: tab == 0 ? (hal * 6 + 3 < JUMLAH[kat] ? ADA[MULAI[kat] + hal * 6 + 3] == 0 : false) : false, disable_hitbox: true }
+    image gambar3 { x: 750 + geser, y: 595, width: 108, height: 108, image: GAMBAR[MULAI[kat] + hal * 6 + 3], visible: tab == 0 ? (hal * 6 + 3 < JUMLAH[kat] ? ADA[MULAI[kat] + hal * 6 + 3] == 1 : false) : false, disable_hitbox: true }
+    text nama3 { x: 804 + geser, y: 707, size: 112, align: center, text: hal * 6 + 3 < JUMLAH[kat] ? "<#2e3250>${NAMA[MULAI[kat] + hal * 6 + 3]}" : "", disable_hitbox: true, visible: tab == 0 ? hal * 6 + 3 < JUMLAH[kat] : false }
+    panel kartu4 { x: 928 + geser, y: 585, width: 228, height: 160, color: #ffffff, rounded: soft, hover_color: #eaf4ff, visible: tab == 0 ? hal * 6 + 4 < JUMLAH[kat] : false }
+    item ikon4 { x: 1010 + geser, y: 617, size: 64, item: "minecraft:oak_door", visible: tab == 0 ? (hal * 6 + 4 < JUMLAH[kat] ? ADA[MULAI[kat] + hal * 6 + 4] == 0 : false) : false, disable_hitbox: true }
+    image gambar4 { x: 988 + geser, y: 595, width: 108, height: 108, image: GAMBAR[MULAI[kat] + hal * 6 + 4], visible: tab == 0 ? (hal * 6 + 4 < JUMLAH[kat] ? ADA[MULAI[kat] + hal * 6 + 4] == 1 : false) : false, disable_hitbox: true }
+    text nama4 { x: 1042 + geser, y: 707, size: 112, align: center, text: hal * 6 + 4 < JUMLAH[kat] ? "<#2e3250>${NAMA[MULAI[kat] + hal * 6 + 4]}" : "", disable_hitbox: true, visible: tab == 0 ? hal * 6 + 4 < JUMLAH[kat] : false }
+    panel kartu5 { x: 1166 + geser, y: 585, width: 228, height: 160, color: #ffffff, rounded: soft, hover_color: #eaf4ff, visible: tab == 0 ? hal * 6 + 5 < JUMLAH[kat] : false }
+    item ikon5 { x: 1248 + geser, y: 617, size: 64, item: "minecraft:oak_door", visible: tab == 0 ? (hal * 6 + 5 < JUMLAH[kat] ? ADA[MULAI[kat] + hal * 6 + 5] == 0 : false) : false, disable_hitbox: true }
+    image gambar5 { x: 1226 + geser, y: 595, width: 108, height: 108, image: GAMBAR[MULAI[kat] + hal * 6 + 5], visible: tab == 0 ? (hal * 6 + 5 < JUMLAH[kat] ? ADA[MULAI[kat] + hal * 6 + 5] == 1 : false) : false, disable_hitbox: true }
+    text nama5 { x: 1280 + geser, y: 707, size: 112, align: center, text: hal * 6 + 5 < JUMLAH[kat] ? "<#2e3250>${NAMA[MULAI[kat] + hal * 6 + 5]}" : "", disable_hitbox: true, visible: tab == 0 ? hal * 6 + 5 < JUMLAH[kat] : false }
+    text kosong { x: 1042, y: 560, size: 128, align: center, text: "<#6b7091>Belum ada blueprint di kategori ini", disable_hitbox: true, visible: tab == 0 ? JUMLAH[kat] == 0 : false }
+    panel kiri { x: 920, y: 760, width: 48, height: 40, color: #ffffff, rounded: soft, hover_color: #ece9ff, visible: tab == 0 ? hal > 0 : false }
+    text kiri_t { x: 944, y: 768, size: 160, align: center, text: "<#2e3250>«", disable_hitbox: true, visible: tab == 0 ? hal > 0 : false }
+    text info { x: 1042, y: 773, size: 112, align: center, text: "<#6b7091>Halaman ${hal + 1}", disable_hitbox: true, visible: tab == 0 }
+    panel kanan { x: 1116, y: 760, width: 48, height: 40, color: #ffffff, rounded: soft, hover_color: #ece9ff, visible: tab == 0 ? (hal + 1) * 6 < JUMLAH[kat] : false }
+    text kanan_t { x: 1140, y: 768, size: 160, align: center, text: "<#2e3250>»", disable_hitbox: true, visible: tab == 0 ? (hal + 1) * 6 < JUMLAH[kat] : false }
 
-    // ikon sementara, nanti bisa diganti gambar preview rumah
-    item ikon1 { x: 758 + geser, y: 412, size: 64, item: "minecraft:oak_door", visible: hal * 4 < TOTAL, disable_hitbox: true }
-    item ikon2 { x: 1098 + geser, y: 412, size: 64, item: "minecraft:oak_door", visible: hal * 4 + 1 < TOTAL, disable_hitbox: true }
-    item ikon3 { x: 758 + geser, y: 612, size: 64, item: "minecraft:oak_door", visible: hal * 4 + 2 < TOTAL, disable_hitbox: true }
-    item ikon4 { x: 1098 + geser, y: 612, size: 64, item: "minecraft:oak_door", visible: hal * 4 + 3 < TOTAL, disable_hitbox: true }
-
-    text nama1 { x: 790 + geser, y: 510, size: 128, align: center, text: hal * 4 < TOTAL ? NAMA[hal * 4] : "", disable_hitbox: true }
-    text nama2 { x: 1130 + geser, y: 510, size: 128, align: center, text: hal * 4 + 1 < TOTAL ? NAMA[hal * 4 + 1] : "", disable_hitbox: true }
-    text nama3 { x: 790 + geser, y: 710, size: 128, align: center, text: hal * 4 + 2 < TOTAL ? NAMA[hal * 4 + 2] : "", disable_hitbox: true }
-    text nama4 { x: 1130 + geser, y: 710, size: 128, align: center, text: hal * 4 + 3 < TOTAL ? NAMA[hal * 4 + 3] : "", disable_hitbox: true }
-
-    // ===== PANAH KIRI / KANAN =====
-    panel kiri { x: 520, y: 370, width: 60, height: 380, color: #2b3447, hover_color: #424957, rounded: soft, visible: hal > 0 }
-    text kiri_t { x: 550, y: 545, size: 240, align: center, text: "«", visible: hal > 0, disable_hitbox: true }
-
-    panel kanan { x: 1340, y: 370, width: 60, height: 380, color: #2b3447, hover_color: #424957, rounded: soft, visible: (hal + 1) * 4 < TOTAL }
-    text kanan_t { x: 1370, y: 545, size: 240, align: center, text: "»", visible: (hal + 1) * 4 < TOTAL, disable_hitbox: true }
-
-    text info { x: 960, y: 784, size: 112, align: center, text: "<gray>Halaman ${hal + 1} - klik rumah untuk ambil blueprint" }
+    // ===== PROGRESS =====
+    panel lihat { x: 690, y: 350, width: 350, height: 56, color: #e9f3ff, rounded: soft, hover_color: #d6e9ff, visible: tab == 1 }
+    text lihat_t { x: 865, y: 370, size: 128, align: center, text: "<#2e3250>Daftar blueprint-ku", disable_hitbox: true, visible: tab == 1 }
+    panel cek { x: 1054, y: 350, width: 350, height: 56, color: #e6fbef, rounded: soft, hover_color: #d2f5e1, visible: tab == 1 }
+    text cek_t { x: 1229, y: 370, size: 128, align: center, text: "<#2e3250>Cek progres terdekat", disable_hitbox: true, visible: tab == 1 }
+    text ket { x: 1047, y: 440, size: 112, align: center, text: "<#6b7091>Nomor hapus sesuai daftar di chat", disable_hitbox: true, visible: tab == 1 }
+    panel hapus1 { x: 690, y: 480, width: 714, height: 62, color: #ffffff, rounded: soft, hover_color: #ffe3e7, visible: tab == 1 }
+    text hapus1_t { x: 1047, y: 503, size: 128, align: center, text: yakin == 1 ? "<#c0392b><b>Klik lagi untuk hapus nomor 1</b>" : "<#2e3250>Hapus blueprint nomor 1", disable_hitbox: true, visible: tab == 1 }
+    panel hapus2 { x: 690, y: 560, width: 714, height: 62, color: #ffffff, rounded: soft, hover_color: #ffe3e7, visible: tab == 1 }
+    text hapus2_t { x: 1047, y: 583, size: 128, align: center, text: yakin == 2 ? "<#c0392b><b>Klik lagi untuk hapus nomor 2</b>" : "<#2e3250>Hapus blueprint nomor 2", disable_hitbox: true, visible: tab == 1 }
+    panel hapus3 { x: 690, y: 640, width: 714, height: 62, color: #ffffff, rounded: soft, hover_color: #ffe3e7, visible: tab == 1 }
+    text hapus3_t { x: 1047, y: 663, size: 128, align: center, text: yakin == 3 ? "<#c0392b><b>Klik lagi untuk hapus nomor 3</b>" : "<#2e3250>Hapus blueprint nomor 3", disable_hitbox: true, visible: tab == 1 }
 
     // ===== LOGIKA =====
+    fn buka(t) {
+        tab = t
+        yakin = 0
+        sound("UI_BUTTON_CLICK 0.6,1.2")
+    }
+    fn pilih(k) {
+        kat = k
+        hal = 0
+        sound("UI_BUTTON_CLICK 0.6,1.3")
+    }
     fn pindah(arah) {
         hal += arah
-        geser = arah * 80
+        geser = arah * 60
         animate geser to 0 over 250ms ease_out
         sound("UI_BUTTON_CLICK 0.6,1.2")
     }
-
     fn ambil(slot) {
-        let i = hal * 4 + slot
-        if i < TOTAL {
-            sound("UI_BUTTON_CLICK 0.7,1.0")
-            command("bld pick ${IDS[i]}")
+        if hal * 6 + slot < JUMLAH[kat] {
+            command("bld pick ${IDS[MULAI[kat] + hal * 6 + slot]}")
             close()
         }
     }
+    fn hapus(n) {
+        let lama = yakin
+        yakin = n
+        if lama == n {
+            command("bld remove ${n}")
+            yakin = 0
+        }
+    }
 
-    on click kiri { if hal > 0 { pindah(-1) } }
-    on click kanan { if (hal + 1) * 4 < TOTAL { pindah(1) } }
-    on click kartu1 { ambil(0) }
-    on click kartu2 { ambil(1) }
-    on click kartu3 { ambil(2) }
-    on click kartu4 { ambil(3) }
+    on click m_bp { buka(0) }
+    on click m_pr { buka(1) }
     on click tutup { close() }
+    on click kat0 { pilih(0) }
+    on click kat1 { pilih(1) }
+    on click kat2 { pilih(2) }
+    on click kat3 { pilih(3) }
+    on click kat4 { pilih(4) }
+    on click kartu0 { ambil(0) }
+    on click kartu1 { ambil(1) }
+    on click kartu2 { ambil(2) }
+    on click kartu3 { ambil(3) }
+    on click kartu4 { ambil(4) }
+    on click kartu5 { ambil(5) }
+    on click kiri { if hal > 0 { pindah(-1) } }
+    on click kanan { if (hal + 1) * 6 < JUMLAH[kat] { pindah(1) } }
+    on click lihat {
+        command("bld sites")
+        close()
+    }
+    on click cek {
+        command("bld progress")
+        close()
+    }
+    on click hapus1 { hapus(1) }
+    on click hapus2 { hapus(2) }
+    on click hapus3 { hapus(3) }
 }

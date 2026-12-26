@@ -31,3 +31,6 @@ match-mode: material
 
 # Item yang dipakai sebagai blueprint.
 blueprint-item: PAPER
+
+# Perintah console untuk memuat ulang halaman LocoUI setelah builder.ui berubah (kosong = tidak ada).
+locoui-reload-command: ""

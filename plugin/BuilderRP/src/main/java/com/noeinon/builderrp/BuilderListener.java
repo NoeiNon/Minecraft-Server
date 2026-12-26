@@ -13,6 +13,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 
@@ -135,7 +136,7 @@ public final class BuilderListener implements Listener {
         SiteManager.Site s = sites.create(p.getUniqueId(), bpId, items.client(item), origin);
         p.getInventory().setItemInMainHand(items.bind(item, s.id));
         holograms.update(s);
-        plugin.send(p, "<green>Blueprint dipasang. Geser dengan <white>stick<green>, putar dengan <white>/bld rotate<green>, "
+        plugin.send(p, "<green>Blueprint dipasang. Geser dengan <white>stick<green> (klik / sneak+scroll), putar dengan <white>/bld rotate<green>, "
                 + "lalu <white>/bld lock<green> jika posisi sudah pas.");
     }
 
@@ -151,36 +152,45 @@ public final class BuilderListener implements Listener {
             return;
         }
         e.setCancelled(true);
+        move(p, s, right ? 1 : -1);     // kanan = dorong, kiri = tarik
+    }
 
-        int dx = 0;
-        int dy = 0;
-        int dz = 0;
-        if (p.isSneaking()) {
-            dy = right ? 1 : -1;
-        } else {
-            float yaw = (p.getLocation().getYaw() % 360 + 360) % 360;
-            int fx;
-            int fz;
-            if (yaw >= 315 || yaw < 45) {
-                fx = 0;
-                fz = 1;       // selatan
-            } else if (yaw < 135) {
-                fx = -1;
-                fz = 0;       // barat
-            } else if (yaw < 225) {
-                fx = 0;
-                fz = -1;      // utara
-            } else {
-                fx = 1;
-                fz = 0;       // timur
-            }
-            int sign = right ? 1 : -1;     // kanan = maju, kiri = mundur
-            dx = fx * sign;
-            dz = fz * sign;
+    /** Sneak + scroll sambil memegang stick, seperti Litematica. */
+    @EventHandler(ignoreCancelled = true)
+    public void onScroll(PlayerItemHeldEvent e) {
+        Player p = e.getPlayer();
+        ItemStack held = p.getInventory().getItem(e.getPreviousSlot());
+        if (!p.isSneaking() || held == null || held.getType() != Material.STICK
+                || items.blueprintId(held) != null || !p.hasPermission(PERM)) {
+            return;
         }
-        s.x += dx;
-        s.y += dy;
-        s.z += dz;
+        // 1 = scroll ke bawah, 8 = scroll ke atas. Lainnya (tombol angka) tetap ganti slot.
+        int diff = (e.getNewSlot() - e.getPreviousSlot() + 9) % 9;
+        if (diff != 1 && diff != 8) {
+            return;
+        }
+        SiteManager.Site s = sites.nearest(p.getUniqueId(), p.getLocation(), 128, true);
+        if (s == null) {
+            return;
+        }
+        e.setCancelled(true);
+        move(p, s, diff == 8 ? 1 : -1);
+    }
+
+    /** Geser 1 blok searah pandangan (6 arah). sign -1 = arah sebaliknya. */
+    private void move(Player p, SiteManager.Site s, int sign) {
+        float pitch = p.getLocation().getPitch();
+        BlockFace face;
+        if (pitch <= -45) {
+            face = BlockFace.UP;
+        } else if (pitch >= 45) {
+            face = BlockFace.DOWN;
+        } else {
+            face = p.getFacing();
+        }
+        s.x += face.getModX() * sign;
+        s.y += face.getModY() * sign;
+        s.z += face.getModZ() * sign;
         sites.save();
         holograms.update(s);
         plugin.actionBar(p, "<gray>Posisi: <white>" + s.x + ", " + s.y + ", " + s.z);

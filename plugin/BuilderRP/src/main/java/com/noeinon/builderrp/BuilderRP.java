@@ -32,6 +32,7 @@ public final class BuilderRP extends JavaPlugin {
         items = new BlueprintItems(this);
 
         catalog.reload();
+        LocoUiSync.sync(this, catalog);
         sites.load();
         holograms.purgeLeftovers();
 
@@ -65,6 +66,7 @@ public final class BuilderRP extends JavaPlugin {
         reloadConfig();
         holograms.clearAll();
         catalog.reload();
+        LocoUiSync.sync(this, catalog);
         sites.load();
     }
 
