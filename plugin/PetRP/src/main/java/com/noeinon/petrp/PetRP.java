@@ -5,6 +5,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.MusicInstrument;
 import org.bukkit.NamespacedKey;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -13,6 +14,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.MusicInstrumentMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -27,12 +29,14 @@ public final class PetRP extends JavaPlugin {
     private PetManager pets;
     private Models models;
     private NamespacedKey activeKey;
+    private NamespacedKey outKey;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
         itemKey = new NamespacedKey(this, "item");
         activeKey = new NamespacedKey(this, "active");
+        outKey = new NamespacedKey(this, "out");
         models = new Models(this);
         models.reload();
         pets = new PetManager(this);
@@ -55,7 +59,10 @@ public final class PetRP extends JavaPlugin {
         String sub = args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : "";
         if (sub.equals("reload")) {
             models.reload();
+            sender.sendMessage("Folder: " + new java.io.File(getDataFolder(), "models").getPath());
             sender.sendMessage("Pet terbaca: " + String.join(", ", models.ids()));
+            sender.sendMessage("BetterModel: " + (getServer().getPluginManager().isPluginEnabled("BetterModel")
+                    ? "aktif" : "TIDAK aktif"));
             return true;
         }
         if (!(sender instanceof Player p)) {
@@ -84,6 +91,10 @@ public final class PetRP extends JavaPlugin {
         return false;
     }
 
+    NamespacedKey outKey() {
+        return outKey;
+    }
+
     Models models() {
         return models;
     }
@@ -99,6 +110,7 @@ public final class PetRP extends JavaPlugin {
     }
 
     void openMenu(Player p) {
+        models.reload();   // file bbmodel baru langsung terbaca
         List<String> owned = models.ids().stream().filter(id -> owns(p, id)).toList();
         if (owned.isEmpty()) {
             p.sendMessage(Component.text("Kamu belum punya pet.", NamedTextColor.RED));
@@ -126,11 +138,11 @@ public final class PetRP extends JavaPlugin {
     }
 
     ItemStack whistle() {
-        return item(Material.GOAT_HORN, "whistle", "Peluit Pet", "Klik kanan untuk memanggil pet");
-    }
-
-    ItemStack reins() {
-        return item(Material.FEATHER, "reins", "Kendali Pet", "Q: turun. Q lagi di tanah: simpan pet");
+        ItemStack it = item(Material.GOAT_HORN, "whistle", "Peluit Pet", "Klik kanan: panggil. Shift di tanah: simpan");
+        MusicInstrumentMeta meta = (MusicInstrumentMeta) it.getItemMeta();
+        meta.setInstrument(MusicInstrument.YEARN_GOAT_HORN);
+        it.setItemMeta(meta);
+        return it;
     }
 
     private ItemStack item(Material material, String type, String name, String lore) {

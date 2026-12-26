@@ -45,9 +45,9 @@ final class Models {
             return;
         }
         File target = new File(plugin.getDataFolder().getParentFile(), "BetterModel/models");
-        if (!target.isDirectory()) {
-            plugin.getLogger().warning("BetterModel belum terpasang, file bbmodel tidak bisa dipakai.");
-            return;
+        boolean better = target.isDirectory();
+        if (!better) {
+            plugin.getLogger().warning("Folder plugins/BetterModel/models tidak ada, model belum bisa tampil.");
         }
         boolean changed = false;
         for (File file : files) {
@@ -55,7 +55,7 @@ final class Models {
                     .toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]", "_");
             File copy = new File(target, id + ".bbmodel");
             try {
-                if (!copy.isFile() || Files.mismatch(file.toPath(), copy.toPath()) != -1) {
+                if (better && (!copy.isFile() || Files.mismatch(file.toPath(), copy.toPath()) != -1)) {
                     Files.copy(file.toPath(), copy.toPath(), StandardCopyOption.REPLACE_EXISTING);
                     changed = true;
                 }

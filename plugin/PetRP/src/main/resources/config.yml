@@ -12,7 +12,7 @@ back-speed: 0.2
 descend-speed: 0.35
 
 # Balik ke true kalau kemiringan badan pet terbalik
-invert-pitch: false
+invert-pitch: true
 
 # Posisi kursi penumpang relatif ke pet (ke belakang, ke atas)
 seat-back: 1.2

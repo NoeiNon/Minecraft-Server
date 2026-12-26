@@ -15,6 +15,7 @@ import org.bukkit.entity.Mob;
 import org.bukkit.entity.Phantom;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
@@ -31,7 +32,7 @@ final class PetManager {
     static final class Pet {
         LivingEntity body;
         ArmorStand seat;
-        boolean descending;
+        boolean sneakHeld;
         boolean ending;
     }
 
@@ -71,7 +72,7 @@ final class PetManager {
             return;
         }
         blink(p);
-        p.getWorld().playSound(p.getLocation(), Sound.ITEM_GOAT_HORN_SOUND_0, 1f, 1f);
+        p.getWorld().playSound(p.getLocation(), Sound.ITEM_GOAT_HORN_SOUND_6, 1f, 1f);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             summoning.remove(id);
             // Peluit harus masih dipegang (tidak mati, keluar, atau pindah slot).
@@ -132,9 +133,10 @@ final class PetManager {
         } else if (model) {
             p.sendMessage("Model gagal dimuat, cek console.");
         }
+        pet.sneakHeld = p.getCurrentInput().isSneak();
         pets.put(p.getUniqueId(), pet);
-        // Peluit hilang, diganti kendali di slot yang sama (Q butuh item di tangan).
-        p.getInventory().setItemInMainHand(plugin.reins());
+        p.getInventory().setItemInMainHand(null);   // peluit hilang selama pet keluar
+        p.getPersistentDataContainer().set(plugin.outKey(), PersistentDataType.BYTE, (byte) 1);
         pet.body.addPassenger(p);
     }
 
@@ -147,26 +149,32 @@ final class PetManager {
     }
 
     static boolean onGround(Location l) {
-        return !l.clone().add(0, -0.3, 0).getBlock().isPassable();
+        return solid(l.clone().add(0, -0.3, 0));
     }
 
-    /** Q ditekan: turun / batal turun, atau simpan pet kalau sudah di tanah. */
-    void pressQ(Player p) {
-        Pet pet = of(p);
-        if (pet == null || pet.ending) {
-            return;
+    private static boolean solid(Location l) {
+        return !l.getBlock().isPassable() || l.getBlock().isLiquid();
+    }
+
+    /** Ada tanah atau air dalam jarak sekian blok di bawah. */
+    private static boolean nearGround(Location l, double distance) {
+        for (double d = 0.3; d <= distance; d += 0.5) {
+            if (solid(l.clone().add(0, -d, 0))) {
+                return true;
+            }
         }
-        if (onGround(pet.body.getLocation())) {
-            pet.ending = true;
-            blink(p);
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (pets.get(p.getUniqueId()) == pet) {
-                    end(p);
-                }
-            }, 8L);
-        } else {
-            pet.descending = !pet.descending;
-        }
+        return false;
+    }
+
+    /** Shift ditekan (bukan ditahan) saat sudah di tanah: simpan pet. */
+    private void dismiss(Player p, Pet pet) {
+        pet.ending = true;
+        blink(p);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (pets.get(p.getUniqueId()) == pet) {
+                end(p);
+            }
+        }, 8L);
     }
 
     void tick() {
@@ -196,13 +204,21 @@ final class PetManager {
         float pitch = p.getLocation().getPitch();
         Vector look = p.getLocation().getDirection();
         Vector step = new Vector();
+        boolean pressed = in.isSneak() && !pet.sneakHeld;
+        pet.sneakHeld = in.isSneak();
+        if (pressed && !pet.ending && nearGround(from, 1.0)) {
+            dismiss(p, pet);
+        }
         if (!pet.ending) {
             if (in.isForward()) {
                 step = look.multiply(plugin.getConfig().getDouble(in.isSprint() ? "sprint-speed" : "speed", 0.6));
             } else if (in.isBackward()) {
                 step = look.multiply(-plugin.getConfig().getDouble("back-speed", 0.2));
             }
-            if (pet.descending) {
+            if (in.isJump()) {
+                step.setY(plugin.getConfig().getDouble("descend-speed", 0.35));
+            }
+            if (in.isSneak()) {
                 step.setY(-plugin.getConfig().getDouble("descend-speed", 0.35));
             }
         }
@@ -219,18 +235,15 @@ final class PetManager {
         } else if (step.getY() < 0) {
             to.setY(Math.floor(to.getY()));   // menempel di tanah
         }
-        if (onGround(to)) {
-            pet.descending = false;
-        }
         to.setYaw(yaw);
         // Badan miring mengikuti kamera saat terbang, datar saat di tanah.
         float tilt = onGround(to) ? 0 : pitch;
-        to.setPitch(plugin.getConfig().getBoolean("invert-pitch") ? -tilt : tilt);
+        to.setPitch(plugin.getConfig().getBoolean("invert-pitch", true) ? -tilt : tilt);
         pet.body.teleport(to, TeleportFlag.EntityState.RETAIN_PASSENGERS);
         pet.seat.teleport(seatLocation(to), TeleportFlag.EntityState.RETAIN_PASSENGERS);
-        p.sendActionBar(net.kyori.adventure.text.Component.text(pet.descending
-                ? "Turun... (Q untuk berhenti)"
-                : onGround(to) ? "Q: simpan pet" : "W: terbang | Q: turun"));
+        p.sendActionBar(net.kyori.adventure.text.Component.text(nearGround(to, 1.0)
+                ? "Tekan Shift: simpan pet | W / Spasi: terbang"
+                : "W: terbang | Spasi: naik | Shift: turun"));
     }
 
     private boolean free(Location l) {
@@ -256,15 +269,23 @@ final class PetManager {
         restoreWhistle(p);
     }
 
-    /** Ganti kendali yang ada di inventory dengan peluit. */
+    /** Kembalikan peluit kalau sedang "dipakai" pet (juga setelah mati atau crash). */
     void restoreWhistle(Player p) {
+        boolean out = p.getPersistentDataContainer().has(plugin.outKey(), PersistentDataType.BYTE);
+        // Bersihkan bulu "Kendali Pet" dari versi lama.
         ItemStack[] items = p.getInventory().getContents();
         for (int i = 0; i < items.length; i++) {
             if (plugin.is(items[i], "reins")) {
-                p.getInventory().setItem(i, plugin.whistle());
-                return;
+                p.getInventory().setItem(i, null);
+                out = true;
             }
         }
+        if (!out || p.isDead()) {
+            return;
+        }
+        p.getPersistentDataContainer().remove(plugin.outKey());
+        p.getInventory().addItem(plugin.whistle()).values()
+                .forEach(left -> p.getWorld().dropItemNaturally(p.getLocation(), left));
     }
 
     void endAll() {
