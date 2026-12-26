@@ -94,7 +94,7 @@ final class PetListener implements Listener {
     public void onDismount(EntityDismountEvent e) {
         if (e.getEntity() instanceof Player p && e.isCancellable() && !p.isDead() && p.isOnline()) {
             PetManager.Pet pet = pets.of(p);
-            if (pet != null && pet.body.equals(e.getDismounted()) && p.getCurrentInput().isSneak()) {
+            if (pet != null && pet.mount.equals(e.getDismounted()) && p.getCurrentInput().isSneak()) {
                 e.setCancelled(true);
             }
         }

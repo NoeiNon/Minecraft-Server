@@ -72,11 +72,11 @@ final class Models {
         }
     }
 
-    /** Menempelkan model ke entity. false kalau gagal. */
-    boolean attach(Entity entity, String id) {
+    /** Menempelkan model ke entity. Mengembalikan tracker BetterModel, atau null kalau gagal. */
+    Object attach(Entity entity, String id) {
         Plugin better = Bukkit.getPluginManager().getPlugin("BetterModel");
         if (better == null || !better.isEnabled()) {
-            return false;
+            return null;
         }
         try {
             ClassLoader loader = better.getClass().getClassLoader();
@@ -84,15 +84,47 @@ final class Models {
             Object renderer = ((Optional<?>) api.getMethod("model", String.class).invoke(null, id)).orElse(null);
             if (renderer == null) {
                 plugin.getLogger().warning("Model '" + id + "' belum dimuat BetterModel. Coba /bettermodel reload.");
-                return false;
+                return null;
             }
             Class<?> adapter = Class.forName("kr.toxicity.model.api.bukkit.platform.BukkitAdapter", true, loader);
             Object adapted = call(adapter, null, "adapt", entity);
-            call(renderer.getClass(), renderer, "getOrCreate", adapted);
-            return true;
+            return call(renderer.getClass(), renderer, "getOrCreate", adapted);
         } catch (ReflectiveOperationException | RuntimeException ex) {
             plugin.getLogger().log(Level.WARNING, "Gagal memasang model BetterModel", ex);
+            return null;
+        }
+    }
+
+    /** true kalau model punya salah satu animasi ini. */
+    boolean has(Object tracker, List<String> animations) {
+        try {
+            Object renderer = tracker.getClass().getMethod("renderer").invoke(tracker);
+            for (String name : animations) {
+                if (((Optional<?>) call(renderer.getClass(), renderer, "animation", name)).isPresent()) {
+                    return true;
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            plugin.getLogger().log(Level.WARNING, "Gagal membaca daftar animasi", ex);
+        }
+        return false;
+    }
+
+    /** Memutar animasi. false kalau model tidak punya animasi dengan nama itu. */
+    boolean play(Object tracker, String animation) {
+        try {
+            return (Boolean) call(tracker.getClass(), tracker, "animate", animation);
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            plugin.getLogger().log(Level.WARNING, "Gagal memutar animasi " + animation, ex);
             return false;
+        }
+    }
+
+    void stop(Object tracker, String animation) {
+        try {
+            call(tracker.getClass(), tracker, "stopAnimation", animation);
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            plugin.getLogger().log(Level.WARNING, "Gagal menghentikan animasi " + animation, ex);
         }
     }
 

@@ -6,6 +6,14 @@ scale: 3.0
 model-base: ARMOR_STAND
 
 # Kecepatan dalam blok per tick (20 tick = 1 detik)
+# Jalan di tanah
+walk-speed: 0.22
+run-speed: 0.4
+jump-power: 0.5
+# Renang (hanya kalau bbmodel punya animasi renang)
+swim-speed: 0.15
+swim-sprint-speed: 0.25
+# Terbang (hanya kalau bbmodel punya animasi terbang)
 speed: 0.6
 sprint-speed: 1.0
 back-speed: 0.2
@@ -14,6 +22,29 @@ descend-speed: 0.35
 # Balik ke true kalau kemiringan badan pet terbalik
 invert-pitch: true
 
+# Tinggi duduk pemilik di pet bbmodel (blok dari kaki pet).
+# Masih melayang: kecilkan. Tenggelam di badan pet: besarkan.
+ride-height: 1.0
+# Khusus per pet, pakai nama file bbmodel. Contoh:
+# ride-heights:
+#   naga: 1.6
+
+# Belok (derajat per tick) dan akselerasi. Kecil = terasa berat.
+turn-speed: 8
+fly-turn-speed: 5
+acceleration: 0.04
+fly-acceleration: 0.03
+
 # Posisi kursi penumpang relatif ke pet (ke belakang, ke atas)
 seat-back: 1.2
 seat-up: 0.2
+
+# Nama animasi di bbmodel untuk tiap gerakan. Dipakai nama pertama yang ada di model.
+animations:
+  walk: [walk]
+  run: [run, walk]
+  hover: [idle_fly, fly]
+  fly: [fly, walk_fly]
+  dash: [dash, fly, walk_fly]
+  swim: [swim]
+  swim_idle: [swim_idle, swim]
