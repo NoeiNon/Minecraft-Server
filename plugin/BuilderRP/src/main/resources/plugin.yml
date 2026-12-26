@@ -2,12 +2,13 @@ name: BuilderRP
 version: '${version}'
 main: com.noeinon.builderrp.BuilderRP
 api-version: '1.21'
+softdepend: [LocoUI]
 description: Sistem builder roleplay - schematic tetap di server, builder hanya melihat blueprint hologram.
 commands:
   builder:
     description: Perintah sistem builder
     aliases: [bld]
-    usage: /<command> <menu|layer|rotate|lock|unlock|progress|item|sites|remove|give|list|reload>
+    usage: /<command> <menu|pick|layer|rotate|lock|unlock|progress|item|sites|remove|give|list|reload>
 permissions:
   builderrp.builder:
     description: Memakai menu blueprint dan membangun dari blueprint

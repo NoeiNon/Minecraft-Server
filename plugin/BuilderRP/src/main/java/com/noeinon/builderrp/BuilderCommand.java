@@ -8,8 +8,10 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -23,6 +25,9 @@ public final class BuilderCommand implements TabExecutor {
     private final SiteManager sites;
     private final HologramService holograms;
     private final BlueprintItems items;
+
+    /** Klien yang diketik di /bld menu, dipakai saat builder memilih rumah dari HUD. */
+    private final Map<UUID, String> pendingClient = new HashMap<>();
 
     public BuilderCommand(BuilderRP plugin, Catalog catalog, SiteManager sites,
                           HologramService holograms, BlueprintItems items) {
@@ -43,6 +48,7 @@ public final class BuilderCommand implements TabExecutor {
         }
         switch (sub) {
             case "menu" -> menu(sender, args);
+            case "pick" -> pick(sender, args);
             case "layer" -> layer(sender, args);
             case "rotate" -> rotate(sender);
             case "lock" -> lock(sender, true);
@@ -86,7 +92,29 @@ public final class BuilderCommand implements TabExecutor {
             return;
         }
         String client = args.length >= 2 ? String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length)) : "";
+        if (Bukkit.getPluginManager().isPluginEnabled("LocoUI")) {
+            pendingClient.put(p.getUniqueId(), client);
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "locoui open builder " + p.getName());
+            return;
+        }
         new BlueprintMenu(catalog, client, 0).open(p);
+    }
+
+    /** Dipanggil kartu di HUD LocoUI: /bld pick <id> */
+    private void pick(CommandSender s, String[] args) {
+        if (!(s instanceof Player p)) {
+            plugin.send(s, "<red>Hanya untuk pemain.");
+            return;
+        }
+        Catalog.Entry e = args.length >= 2 ? catalog.entry(args[1]) : null;
+        if (e == null) {
+            plugin.send(p, "<red>Rumah tidak ditemukan di server.");
+            return;
+        }
+        String client = pendingClient.getOrDefault(p.getUniqueId(), "");
+        p.getInventory().addItem(items.create(e, client, null))
+                .values().forEach(left -> p.getWorld().dropItemNaturally(p.getLocation(), left));
+        plugin.send(p, "<green>Blueprint " + BuilderRP.esc(e.display()) + " diambil.");
     }
 
     /** Site yang sedang dikerjakan: yang paling dekat dengan pemain. */

@@ -1,0 +1,73 @@
+page builder {
+    mode: ui    // wajib "ui" supaya ada cursor dan bisa diklik
+
+    // ===== DAFTAR RUMAH =====
+    // IDS  = nama file .schem (huruf kecil, spasi jadi _)
+    // NAMA = tulisan di kartu, urutannya harus sama dengan IDS
+    // TOTAL = jumlah rumah
+    // rumah_b sampai rumah_e cuma contoh, ganti dengan punyamu
+    const IDS   = ["rumah_a", "rumah_b", "rumah_c", "rumah_d", "rumah_e"]
+    const NAMA  = ["Rumah A", "Rumah B", "Rumah C", "Rumah D", "Rumah E"]
+    const TOTAL = 5
+
+    state hal = 0      // halaman sekarang (mulai dari 0)
+    state geser = 0    // offset animasi slide
+
+    // ===== BACKGROUND + JUDUL =====
+    panel bg { x: 487, y: 253, width: 947, height: 574, color: #1c2536, opacity: 255, rounded: soft }
+    text judul { x: 960, y: 295, size: 200, align: center, text: "<b>PILIH RUMAH</b>" }
+
+    panel tutup { x: 1370, y: 273, width: 44, height: 44, color: #424957, hover_color: #b84a4a, rounded: soft }
+    text tutup_x { x: 1392, y: 287, size: 128, align: center, text: "X", disable_hitbox: true }
+
+    // ===== 4 KARTU PREVIEW =====
+    panel kartu1 { x: 630 + geser, y: 370, width: 320, height: 180, color: #424957, hover_color: #596275, rounded: soft, visible: hal * 4 < TOTAL }
+    panel kartu2 { x: 970 + geser, y: 370, width: 320, height: 180, color: #424957, hover_color: #596275, rounded: soft, visible: hal * 4 + 1 < TOTAL }
+    panel kartu3 { x: 630 + geser, y: 570, width: 320, height: 180, color: #424957, hover_color: #596275, rounded: soft, visible: hal * 4 + 2 < TOTAL }
+    panel kartu4 { x: 970 + geser, y: 570, width: 320, height: 180, color: #424957, hover_color: #596275, rounded: soft, visible: hal * 4 + 3 < TOTAL }
+
+    // ikon sementara, nanti bisa diganti gambar preview rumah
+    item ikon1 { x: 758 + geser, y: 412, size: 64, item: "minecraft:oak_door", visible: hal * 4 < TOTAL, disable_hitbox: true }
+    item ikon2 { x: 1098 + geser, y: 412, size: 64, item: "minecraft:oak_door", visible: hal * 4 + 1 < TOTAL, disable_hitbox: true }
+    item ikon3 { x: 758 + geser, y: 612, size: 64, item: "minecraft:oak_door", visible: hal * 4 + 2 < TOTAL, disable_hitbox: true }
+    item ikon4 { x: 1098 + geser, y: 612, size: 64, item: "minecraft:oak_door", visible: hal * 4 + 3 < TOTAL, disable_hitbox: true }
+
+    text nama1 { x: 790 + geser, y: 510, size: 128, align: center, text: hal * 4 < TOTAL ? NAMA[hal * 4] : "", disable_hitbox: true }
+    text nama2 { x: 1130 + geser, y: 510, size: 128, align: center, text: hal * 4 + 1 < TOTAL ? NAMA[hal * 4 + 1] : "", disable_hitbox: true }
+    text nama3 { x: 790 + geser, y: 710, size: 128, align: center, text: hal * 4 + 2 < TOTAL ? NAMA[hal * 4 + 2] : "", disable_hitbox: true }
+    text nama4 { x: 1130 + geser, y: 710, size: 128, align: center, text: hal * 4 + 3 < TOTAL ? NAMA[hal * 4 + 3] : "", disable_hitbox: true }
+
+    // ===== PANAH KIRI / KANAN =====
+    panel kiri { x: 520, y: 370, width: 60, height: 380, color: #2b3447, hover_color: #424957, rounded: soft, visible: hal > 0 }
+    text kiri_t { x: 550, y: 545, size: 240, align: center, text: "«", visible: hal > 0, disable_hitbox: true }
+
+    panel kanan { x: 1340, y: 370, width: 60, height: 380, color: #2b3447, hover_color: #424957, rounded: soft, visible: (hal + 1) * 4 < TOTAL }
+    text kanan_t { x: 1370, y: 545, size: 240, align: center, text: "»", visible: (hal + 1) * 4 < TOTAL, disable_hitbox: true }
+
+    text info { x: 960, y: 784, size: 112, align: center, text: "<gray>Halaman ${hal + 1} - klik rumah untuk ambil blueprint" }
+
+    // ===== LOGIKA =====
+    fn pindah(arah) {
+        hal += arah
+        geser = arah * 80
+        animate geser to 0 over 250ms ease_out
+        sound("UI_BUTTON_CLICK 0.6,1.2")
+    }
+
+    fn ambil(slot) {
+        let i = hal * 4 + slot
+        if i < TOTAL {
+            sound("UI_BUTTON_CLICK 0.7,1.0")
+            command("bld pick ${IDS[i]}")
+            close()
+        }
+    }
+
+    on click kiri { if hal > 0 { pindah(-1) } }
+    on click kanan { if (hal + 1) * 4 < TOTAL { pindah(1) } }
+    on click kartu1 { ambil(0) }
+    on click kartu2 { ambil(1) }
+    on click kartu3 { ambil(2) }
+    on click kartu4 { ambil(3) }
+    on click tutup { close() }
+}
