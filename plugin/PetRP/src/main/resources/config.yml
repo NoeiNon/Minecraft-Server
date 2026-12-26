@@ -1,0 +1,19 @@
+# Mob yang dipakai sebagai pet (sementara, sebelum ada model naga sendiri)
+entity: PHANTOM
+scale: 3.0
+
+# Entity dasar untuk pet yang memakai bbmodel
+model-base: ARMOR_STAND
+
+# Kecepatan dalam blok per tick (20 tick = 1 detik)
+speed: 0.6
+sprint-speed: 1.0
+back-speed: 0.2
+descend-speed: 0.35
+
+# Balik ke true kalau kemiringan badan pet terbalik
+invert-pitch: false
+
+# Posisi kursi penumpang relatif ke pet (ke belakang, ke atas)
+seat-back: 1.2
+seat-up: 0.2

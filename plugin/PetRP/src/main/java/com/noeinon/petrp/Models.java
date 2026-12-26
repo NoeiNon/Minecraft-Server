@@ -1,0 +1,111 @@
+package com.noeinon.petrp;
+
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Entity;
+import org.bukkit.plugin.Plugin;
+
+import java.io.File;
+import java.io.IOException;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.logging.Level;
+
+/** Daftar pet dari plugins/PetRP/models, dan sambungan ke BetterModel (lewat reflection). */
+final class Models {
+
+    /** Pet bawaan untuk tes kalau belum ada file bbmodel. */
+    static final String DEFAULT = "phantom";
+
+    private final PetRP plugin;
+    private final List<String> ids = new ArrayList<>();
+
+    Models(PetRP plugin) {
+        this.plugin = plugin;
+    }
+
+    List<String> ids() {
+        return ids.isEmpty() ? List.of(DEFAULT) : List.copyOf(ids);
+    }
+
+    boolean isModel(String id) {
+        return ids.contains(id);
+    }
+
+    void reload() {
+        ids.clear();
+        File source = new File(plugin.getDataFolder(), "models");
+        source.mkdirs();
+        File[] files = source.listFiles((dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".bbmodel"));
+        if (files == null || files.length == 0) {
+            return;
+        }
+        File target = new File(plugin.getDataFolder().getParentFile(), "BetterModel/models");
+        if (!target.isDirectory()) {
+            plugin.getLogger().warning("BetterModel belum terpasang, file bbmodel tidak bisa dipakai.");
+            return;
+        }
+        boolean changed = false;
+        for (File file : files) {
+            String id = file.getName().substring(0, file.getName().length() - ".bbmodel".length())
+                    .toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]", "_");
+            File copy = new File(target, id + ".bbmodel");
+            try {
+                if (!copy.isFile() || Files.mismatch(file.toPath(), copy.toPath()) != -1) {
+                    Files.copy(file.toPath(), copy.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    changed = true;
+                }
+                ids.add(id);
+            } catch (IOException ex) {
+                plugin.getLogger().warning("Gagal menyalin " + file.getName() + ": " + ex.getMessage());
+            }
+        }
+        ids.sort(String::compareTo);
+        if (changed) {
+            // Tunggu semua plugin aktif sebelum menyuruh BetterModel memuat ulang.
+            Bukkit.getScheduler().runTaskLater(plugin,
+                    () -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "bettermodel reload"), 40L);
+        }
+    }
+
+    /** Menempelkan model ke entity. false kalau gagal. */
+    boolean attach(Entity entity, String id) {
+        Plugin better = Bukkit.getPluginManager().getPlugin("BetterModel");
+        if (better == null || !better.isEnabled()) {
+            return false;
+        }
+        try {
+            ClassLoader loader = better.getClass().getClassLoader();
+            Class<?> api = Class.forName("kr.toxicity.model.api.BetterModel", true, loader);
+            Object renderer = ((Optional<?>) api.getMethod("model", String.class).invoke(null, id)).orElse(null);
+            if (renderer == null) {
+                plugin.getLogger().warning("Model '" + id + "' belum dimuat BetterModel. Coba /bettermodel reload.");
+                return false;
+            }
+            Class<?> adapter = Class.forName("kr.toxicity.model.api.bukkit.platform.BukkitAdapter", true, loader);
+            Object adapted = call(adapter, null, "adapt", entity);
+            call(renderer.getClass(), renderer, "getOrCreate", adapted);
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            plugin.getLogger().log(Level.WARNING, "Gagal memasang model BetterModel", ex);
+            return false;
+        }
+    }
+
+    /** Memanggil method satu parameter yang cocok dengan argumennya. */
+    private static Object call(Class<?> type, Object target, String name, Object arg)
+            throws ReflectiveOperationException {
+        for (Method m : type.getMethods()) {
+            if (m.getName().equals(name) && m.getParameterCount() == 1
+                    && m.getParameterTypes()[0].isInstance(arg)) {
+                m.setAccessible(true);
+                return m.invoke(target, arg);
+            }
+        }
+        throw new NoSuchMethodException(type.getName() + "." + name);
+    }
+}

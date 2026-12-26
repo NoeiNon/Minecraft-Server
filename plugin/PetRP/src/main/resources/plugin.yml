@@ -1,0 +1,15 @@
+name: PetRP
+version: '${version}'
+main: com.noeinon.petrp.PetRP
+api-version: '1.21'
+softdepend: [BetterModel]
+commands:
+  petrp:
+    description: Admin - NPC pet dan reload model
+    usage: /petrp <npc|npcremove|reload>
+    permission: petrp.admin
+permissions:
+  petrp.admin:
+    default: op
+  petrp.use:
+    default: true
